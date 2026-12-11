@@ -3,6 +3,8 @@
   "productName": "im lazy edit for me",
   "version": "0.2.0",
   "description": "A short-video editor for your desktop that exports on your GPU or CPU with ffmpeg.",
+  "author": "Cramessar",
+  "homepage": "https://github.com/Cramessar/im-lazy-edit",
   "main": "src/main.js",
   "license": "MIT",
   "scripts": {
@@ -39,6 +41,7 @@
       "node_modules/@img/**"
     ],
     "directories": {
+      "app": ".",
       "buildResources": "build",
       "output": "dist"
     },
