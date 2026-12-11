@@ -11,7 +11,7 @@ import { duration } from './timeline.js';
 import { $, esc, fmt, cleanErr } from './util.js';
 import { DESK } from './env.js';
 import { cv, ctx, draw } from './render.js';
-import { ensureAudio, audioStream } from './media.js';
+import { ensureAudio, audioStream, useOriginals } from './media.js';
 import { pause, play, seek, prepareFrame } from './playback.js';
 import { toast } from './ui.js';
 import { renderNext } from './guide.js';
@@ -81,7 +81,9 @@ async function runDesktopExport() {
   S.offline = true; S.exporting = true; S.sel = null; offCancel = false; cv.width = W; cv.height = H;
   let job = null;
   try {
-    job = await DESK.start({ out, width: W, height: H, fps, encoder: enc.id, quality: q, duration: d, audio: segs });
+    if (S.media.some((m) => m.proxy)) { $('#mtxt').textContent = 'Switching to your original files…'; await useOriginals(true); }
+    const loud = $('#dloud').value;
+    job = await DESK.start({ out, width: W, height: H, fps, encoder: enc.id, quality: q, duration: d, audio: segs, loudness: loud === 'off' ? null : loud });
     const t0 = performance.now();
     for (let f = 0; f < N; f++) {
       if (offCancel) throw new Error('cancelled');
@@ -105,7 +107,7 @@ async function runDesktopExport() {
     $('#mh').textContent = msg.includes('cancelled') ? 'Export cancelled' : 'Export failed';
     $('#mtxt').textContent = msg.includes('cancelled') ? 'Nothing was saved.' : cleanErr(e) + (enc.id !== 'libx264' ? ' Try the CPU option instead.' : '');
     $('#mclose').textContent = 'Close';
-  } finally { S.offline = false; S.exporting = false; cv.width = prev[0]; cv.height = prev[1]; S.t = 0; S.dirty = true; renderNext(); }
+  } finally { useOriginals(false); S.offline = false; S.exporting = false; cv.width = prev[0]; cv.height = prev[1]; S.t = 0; S.dirty = true; renderNext(); }
 }
 
 export function initExport() {

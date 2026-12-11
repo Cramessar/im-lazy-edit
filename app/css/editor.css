@@ -216,3 +216,75 @@ body.drop::after{content:"Drop to import";position:fixed;inset:10px;border:3px d
 #capbox h3{margin:0 0 4px;font-size:17px}
 #capbox .fld select{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px;width:100%}
 #to .add,#ta .add,#tx .add{height:auto}
+
+/* ---------- Project name, header groups ---------- */
+.proj{display:flex;align-items:baseline;gap:8px;min-width:0;max-width:30vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.proj b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.grp{display:inline-flex}.grp button{border-radius:0;margin-left:-1px}.grp button:first-child{border-radius:10px 0 0 10px}.grp button:last-child{border-radius:0 10px 10px 0}
+.cbx{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mu);margin:8px 0}.cbx input{margin-top:3px;accent-color:var(--ac);width:auto;min-height:0;flex:none;padding:0}
+.cbx[hidden]{display:none}
+.card.off i{background:repeating-linear-gradient(45deg,var(--pn2),var(--pn2) 6px,var(--ln) 6px,var(--ln) 12px);color:var(--yt);font-weight:800;display:grid;place-items:center}
+.miss{background:light-dark(#fff4d6,#3a3016);border:1px solid var(--yt);border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 8px;grid-column:1/-1}
+.wide{width:100%;margin-top:8px}
+button.sm{min-height:28px;padding:2px 8px;font-size:12px}
+/* ---------- Clipper ---------- */
+body.clipping{overflow:hidden}
+#clipper{position:fixed;inset:0;z-index:14;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr)}
+.clhead{display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--pn);border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.clhead>b{font-size:18px;color:var(--ac)}
+.clhead label{display:flex;gap:6px;align-items:center;color:var(--mu);font-size:14px;min-width:0}
+.clhead select{max-width:38vw;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:8px;font-size:15px}
+.clkeys{flex:1;min-width:0}
+.clmain{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.clleft{display:grid;grid-template-rows:minmax(0,1fr) auto auto;min-height:0;padding:10px;gap:8px}
+#clvw{position:relative;background:#000;border-radius:12px;overflow:hidden;min-height:0;display:grid}
+#clv{width:100%;height:100%;object-fit:contain;min-height:0}
+#clvw.aud::after{content:"Audio only";position:absolute;inset:0;display:grid;place-items:center;color:#aaa;font-size:20px}
+#clcrop{position:absolute;z-index:1;border:2px solid var(--ac);outline:100vmax solid rgb(0 0 0/.5);cursor:ew-resize;border-radius:4px}
+#clcrop[hidden]{display:none}
+.clctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#cltime{font:700 14px "Space Mono",monospace;color:var(--mu)}
+#clmarks{flex:1;min-width:10em}
+.clstrips{display:grid;gap:6px}
+.clovw{position:relative}
+#clov,#cldet{width:100%;display:block;border-radius:8px;background:var(--pn);border:1px solid var(--ln);color:light-dark(#655e69,#c9c3ce);cursor:crosshair;touch-action:none}
+#clov{height:56px}#cldet{height:84px}
+#clvwin{position:absolute;top:0;bottom:0;border:1.5px solid var(--yt);border-radius:4px;pointer-events:none}
+.cllegend{margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cllegend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.clright{background:var(--pn);border-left:1px solid var(--ln);overflow:auto;padding:12px}
+.clright h3{margin:12px 0 8px;font-size:16px}.clright h3:first-of-type{margin-top:0}
+.clright h4{display:flex;align-items:center;gap:6px;margin:12px 0 6px}
+.clbusy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1.5px solid var(--ac);border-radius:12px;padding:10px;margin-bottom:10px;background:light-dark(#fff0eb,#2e1e1a);font-size:14px}
+.clbusy span:nth-child(2){flex:1;min-width:0}.clbusy .aibar{flex-basis:100%}
+.clbusy[hidden]{display:none}
+.aibar[style] i{width:var(--p);animation:none;transition:width .3s}
+.clres{display:grid;gap:4px;max-height:34vh;overflow:auto}
+.clr,.clb{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:6px;border:1px solid var(--ln);border-radius:10px;background:var(--pn2)}
+.clr{grid-template-columns:auto minmax(0,1fr) auto}
+.clr span,.clb span{display:grid;min-width:0}
+.clr small,.clb small{color:var(--mu);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.clr button,.clb button{min-height:34px;padding:4px 8px;font-size:13px}
+.clb.on{border-color:var(--ac)}
+.clb input{background:transparent;border:0;border-bottom:1px solid transparent;color:inherit;font:inherit;font-weight:600;padding:2px 0;min-width:0}
+.clb input:focus{border-bottom-color:var(--ac);outline:0}
+#clbin{display:grid;gap:4px}
+#clexpbox{margin-top:12px;border-top:1px solid var(--ln);padding-top:10px}#clexpbox summary{cursor:pointer;font-weight:600}
+@media (max-width:860px){.clmain{grid-template-columns:1fr;grid-template-rows:auto auto;overflow:auto}.clright{border-left:0;border-top:1px solid var(--ln)}#clvw{height:42vh}.clkeys{display:none}}
+
+/* ---------- Pro timeline ---------- */
+.blk canvas.wf{position:absolute;left:0;right:0;bottom:0;width:100%;height:45%;pointer-events:none;color:#fff;opacity:.85}
+.blk.v canvas.wf{background:linear-gradient(transparent,rgb(0 0 0/.55))}
+.blk.a canvas.wf{height:80%;top:10%;bottom:auto;opacity:.9}
+.blk.a span{position:relative;z-index:1}
+.blk.multi{box-shadow:0 0 0 2px var(--yt)}
+.mk{position:absolute;top:0;width:12px;height:14px;margin-left:-6px;background:var(--yt);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%);cursor:pointer;z-index:3}
+#rng{position:absolute;top:0;bottom:0;background:rgb(47 168 236/.18);border-left:2px solid var(--bl);border-right:2px solid var(--bl);z-index:2;pointer-events:none}
+#rng[hidden]{display:none}
+#rngbar{display:inline-flex;gap:6px;align-items:center;background:light-dark(#e6f4fd,#152a38);border:1px solid var(--bl);border-radius:10px;padding:2px 2px 2px 10px}
+#rngbar[hidden]{display:none}
+#rngbar button{min-height:32px;padding:4px 10px}
+#rate{font:700 13px "Space Mono",monospace;min-width:3em}
+@media (max-width:900px){.tlhint{display:none}}
+#tl,#heads,#clipper .clstrips{user-select:none;-webkit-user-select:none}
+#clfind .chips button{text-transform:none}

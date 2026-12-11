@@ -15,7 +15,10 @@ import { renderSide } from './inspector.js';
 import { ideasFor, runAct } from './guide.js';
 import { addFromMedia, addOverlayFromMedia, addText } from './edit.js';
 import { saveSoon } from './storage.js';
+import { drawTimelineWaves } from './waveform.js';
 
+const wf = (m, a, b) => (m && !m.offline && (m.kind === 'video' || m.kind === 'audio') ? `<canvas class="wf" data-mid="${m.id}" data-a="${a}" data-b="${b}" height="28"></canvas>` : '');
+let waveRaf = 0;
 const kd = (o, pps) => keyTimes(o).map((t) => `<i class="kd" style="left:${t * pps}px"></i>`).join('');
 
 export function renderTL() {
@@ -25,16 +28,20 @@ export function renderTL() {
   $('#tin').style.width = W + 'px';
   const step = pps >= 90 ? 1 : pps >= 40 ? 2 : pps >= 18 ? 5 : 10; let r = '';
   for (let s = 0; s * pps < W; s += step) r += `<span style="left:${s * pps}px">${fmt(s).replace(/\.0$/, '')}</span>`;
+  r += (S.markers || []).map((mk, i) => `<i class="mk" data-mk="${i}" style="left:${mk.t * pps}px" title="Marker ${i + 1} at ${fmt(mk.t)}${mk.label ? ': ' + esc(mk.label) : ''} (click to jump, double-click to remove)"></i>`).join('');
   $('#ruler').innerHTML = r;
-  const on = (o) => (S.sel && S.sel.id === o.id ? ' on' : '');
+  const rg = $('#rng'); if (S.range && S.range.b - S.range.a > 0.01) { rg.hidden = false; rg.style.left = S.range.a * pps + 'px'; rg.style.width = (S.range.b - S.range.a) * pps + 'px'; } else rg.hidden = true;
+  $('#rngbar').hidden = !(S.range && S.range.b - S.range.a > 0.01);
+  if (!$('#rngbar').hidden) $('#rnglen').textContent = fmt(S.range.b - S.range.a) + ' selected';
+  const on = (o) => (S.sel && S.sel.id === o.id ? ' on' : S.multi.some((x) => x.id === o.id) ? ' on multi' : '');
   const end = layout();
 
   // Video (main track)
   $('#tv').innerHTML = S.clips.map((c) => {
     const m = mediaById(c.mid), n = ideasFor(c).length;
-    return `<div class="blk v${on(c)}" data-k="clip" data-id="${c.id}" style="left:${c._s * pps}px;width:${len(c) * pps}px;background-image:url('${m ? m.thumb : ''}')"><i class="h l"></i><span>${esc(m ? m.name : '?')}${c.speed !== 1 ? ' · ' + c.speed + 'x' : ''}</span>${n ? `<b class="idea" title="${n} idea${n > 1 ? 's' : ''} for this clip">${n}</b>` : ''}${kd(c, pps)}<i class="h r"></i></div>`;
+    return `<div class="blk v${on(c)}" data-k="clip" data-id="${c.id}" style="left:${c._s * pps}px;width:${len(c) * pps}px;background-image:url('${m ? m.thumb : ''}')"><i class="h l"></i><span>${esc(m ? m.name : '?')}${c.speed !== 1 ? ' · ' + c.speed + 'x' : ''}</span>${n && len(c) * pps >= 40 ? `<b class="idea" title="${n} idea${n > 1 ? 's' : ''} for this clip">${n}</b>` : ''}${wf(m, c.in, c.out)}${kd(c, pps)}<i class="h r"></i></div>`;
   }).join('')
-    + S.clips.slice(1).map((c) => `<button class="jn${c.trans !== 'none' ? ' set' : ''}" data-jn="${c.id}" style="left:${c._s * pps}px" title="Transition: ${c.trans}" aria-label="Transition: ${c.trans}">${c.trans === 'none' ? '+' : '⇄'}</button>`).join('')
+    + S.clips.slice(1).filter((c, i) => (pps * Math.min(len(c), len(S.clips[i]))) >= 34).map((c) => `<button class="jn${c.trans !== 'none' ? ' set' : ''}" data-jn="${c.id}" style="left:${c._s * pps}px" title="Transition: ${c.trans}" aria-label="Transition: ${c.trans}">${c.trans === 'none' ? '+' : '⇄'}</button>`).join('')
     + `<button class="add" data-addto="clip" style="left:${end * pps + (S.clips.length ? 8 : 0)}px">+ Add clip</button>`;
 
   // Overlay track: overlapping windows get their own rows
@@ -43,7 +50,7 @@ export function renderTL() {
   const oEnd = S.overlays.reduce((a, o) => Math.max(a, o.start + len(o)), 0);
   $('#to').innerHTML = S.overlays.map((o) => {
     const m = mediaById(o.mid);
-    return `<div class="blk o${on(o)}" data-k="overlay" data-id="${o.id}" style="left:${o.start * pps}px;width:${len(o) * pps}px;top:${ol.lane.get(o) * (OH + 4)}px;height:${OH}px;bottom:auto;background-image:url('${m ? m.thumb : ''}')"><i class="h l"></i><span>${esc(m ? m.name : '?')}</span>${kd(o, pps)}<i class="h r"></i></div>`;
+    return `<div class="blk o${on(o)}" data-k="overlay" data-id="${o.id}" style="left:${o.start * pps}px;width:${len(o) * pps}px;top:${ol.lane.get(o) * (OH + 4)}px;height:${OH}px;bottom:auto;background-image:url('${m ? m.thumb : ''}')"><i class="h l"></i><span>${esc(m ? m.name : '?')}</span>${OH > 40 ? wf(m, o.in, o.out) : ''}${kd(o, pps)}<i class="h r"></i></div>`;
   }).join('') + `<button class="add" data-addto="overlay" style="left:${oEnd * pps + (S.overlays.length ? 8 : 0)}px">+ Add overlay</button>`;
 
   // Text track: overlapping texts get their own rows
@@ -55,10 +62,11 @@ export function renderTL() {
 
   // Music
   const mEnd = S.music.reduce((a, x) => Math.max(a, x.start + x.dur), 0);
-  $('#ta').innerHTML = S.music.map((a) => { const m = mediaById(a.mid); return `<div class="blk a${on(a)}" data-k="music" data-id="${a.id}" style="left:${a.start * pps}px;width:${a.dur * pps}px"><i class="h l"></i><span>♪ ${esc(m ? m.name : '')}</span><i class="h r"></i></div>`; }).join('')
+  $('#ta').innerHTML = S.music.map((a) => { const m = mediaById(a.mid); return `<div class="blk a${on(a)}" data-k="music" data-id="${a.id}" style="left:${a.start * pps}px;width:${a.dur * pps}px"><i class="h l"></i>${wf(m, a.in, a.in + a.dur)}<span>♪ ${esc(m ? m.name : '')}</span>${kd(a, pps)}<i class="h r"></i></div>`; }).join('')
     + `<button class="add" data-addto="music" style="left:${mEnd * pps + (S.music.length ? 8 : 0)}px">+ Add music</button>`;
 
   saveSoon();
+  cancelAnimationFrame(waveRaf); waveRaf = requestAnimationFrame(drawTimelineWaves);
   const e = $('#end'); e.style.left = d * pps + 'px'; e.style.display = far > d + 0.01 ? 'block' : 'none';
   updTime();
 }
@@ -70,7 +78,12 @@ export function snapT(t, ex, clipsToo) {
   sn.style.display = 'block'; sn.style.left = best * S.pps + 'px'; return best;
 }
 const tAt = (ev) => (ev.clientX - $('#tin').getBoundingClientRect().left) / S.pps;
-export function zoom(f) { S.pps = clamp(S.pps * f, 10, 400); renderTL(); }
+export function zoom(f) { S.pps = clamp(S.pps * f, 2, 400); renderTL(); }
+/** Zoom so the whole edit fits the timeline's width. */
+export function zoomFit() {
+  let far = duration(); for (const a of S.music) far = Math.max(far, a.start + a.dur);
+  S.pps = clamp(($('#tl').clientWidth - 140) / Math.max(1, far), 2, 400); $('#tl').scrollLeft = 0; renderTL();
+}
 
 /* ---------- Pop-up menus for the + buttons and transition dots ---------- */
 let pop;
@@ -100,14 +113,30 @@ export function updMute() {
 /* ---------- Pointer handling ---------- */
 function onPointerDown(e) {
   if (S.exporting || e.target.closest('button')) return;
+  const mk = e.target.closest('[data-mk]');
+  if (mk) { const m = S.markers[+mk.dataset.mk]; if (m) seek(m.t); return; }
   const b = e.target.closest('.blk');
   if (!b) {
-    if (e.target.closest('.trk')) { S.sel = null; renderSide(); renderTL(); }
-    if (e.target.closest('#ruler') || e.pointerType === 'mouse') { seek(tAt(e)); drag((ev) => seek(tAt(ev))); }
+    if (e.target.closest('.trk') || e.target.closest('#rng')) { S.sel = null; S.multi = []; renderSide(); renderTL(); }
+    if (e.shiftKey && e.target.closest('#ruler,#rng')) { // Shift-drag on the ruler: select a stretch of time
+      e.preventDefault();
+      const t0 = snapT(Math.max(0, tAt(e)), null, true);
+      drag((ev) => { const t1 = snapT(Math.max(0, tAt(ev)), null, true); S.range = { a: Math.min(t0, t1), b: Math.max(t0, t1) }; renderTL(); }, () => { $('#snap').style.display = 'none'; });
+      return;
+    }
+    if (e.target.closest('#ruler') || e.pointerType === 'mouse') { if (S.range && !e.target.closest('#rng')) { S.range = null; renderTL(); } seek(tAt(e)); drag((ev) => seek(tAt(ev))); }
     return;
   }
   e.preventDefault();
   const k = b.dataset.k, o = arrOf(k).find((x) => x.id === b.dataset.id); if (!o) return;
+  if (e.ctrlKey || e.metaKey || e.shiftKey) { // add to / remove from a multi-selection
+    const all = [...S.multi, ...(S.sel && !S.multi.some((x) => x.id === S.sel.id) ? [S.sel] : [])];
+    const i = all.findIndex((x) => x.id === o.id);
+    if (i >= 0) all.splice(i, 1); else all.push({ type: k, id: o.id });
+    S.multi = all.length > 1 ? all : []; S.sel = all.length ? all[all.length - 1] : null;
+    renderSide(); renderTL(); return;
+  }
+  S.multi = [];
   S.sel = { type: k, id: o.id };
   const mode = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('r') ? 'r' : 'move';
   const x0 = e.clientX, orig = JSON.parse(JSON.stringify(o, (kk, v) => (kk[0] === '_' ? undefined : v))), before = snap(); let moved = false;
@@ -150,6 +179,7 @@ function onPointerDown(e) {
 export function initTimeline() {
   pop = $('#pop');
   $('#tin').addEventListener('pointerdown', onPointerDown);
+  $('#tin').addEventListener('dblclick', (e) => { const mk = e.target.closest('[data-mk]'); if (mk) { commit(); S.markers.splice(+mk.dataset.mk, 1); renderTL(); toast('Marker removed'); } });
   $('#tl').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8); } }, { passive: false });
   $('#tl').addEventListener('scroll', () => { $('#heads').scrollTop = $('#tl').scrollTop; });
   $('#tin').addEventListener('click', (e) => {

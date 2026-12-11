@@ -95,3 +95,22 @@ export function groupWords(words, { maxWords = 6, maxChars = 28, gap = 0.6 } = {
   for (let i = 0; i < groups.length - 1; i++) groups[i].end = Math.min(groups[i + 1].start, groups[i].end + 0.4);
   return groups;
 }
+
+/**
+ * A transcript with times for the AI: one line per pause (or every ~12 s), "[seconds] words".
+ * Long files are thinned evenly to fit maxChars, so the whole stream is still covered.
+ */
+export function transcriptOf(words, maxChars = 60000) {
+  const lines = []; let cur = null;
+  for (const w of words) {
+    if (!cur || w.s - cur.e > 0.8 || w.s - cur.s > 12) { cur = { s: w.s, e: w.e, t: [] }; lines.push(cur); }
+    cur.t.push(w.w); cur.e = w.e;
+  }
+  let out = lines.map((l) => `[${l.s.toFixed(1)}] ${l.t.join(' ').replace(/\s+/g, ' ').trim()}`);
+  const size = out.join('\n').length;
+  if (size > maxChars) {
+    const keep = Math.max(1, Math.floor(out.length * (maxChars / size))), step = out.length / keep;
+    out = Array.from({ length: keep }, (_, i) => out[Math.floor(i * step)]);
+  }
+  return out.join('\n');
+}

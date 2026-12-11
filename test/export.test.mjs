@@ -99,3 +99,73 @@ test('ffmpeg accepts the generated graph and keyframed volume works', { skip: !h
   assert.ok(loud(0.2) > -25, 'loud before the fade');
   assert.ok(loud(3) < -60, 'silent after the volume key goes to 0');
 });
+
+/* ---------- Clipper exports, preview copies, scenes, loudness (real ffmpeg) ---------- */
+const { clipArgs, proxyArgs, sceneArgs, parseScenes, reframe, loudnormFilter, voiceFilters } = require('../src/export-args.js');
+const probe = (f) => {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height:format=duration', '-of', 'json', f], { encoding: 'utf8' });
+  const j = JSON.parse(r.stdout); const v = j.streams.find((s) => s.codec_type === 'video'), a = j.streams.find((s) => s.codec_type === 'audio');
+  return { w: v && v.width, h: v && v.height, audio: !!a, dur: Number(j.format.duration) };
+};
+let SRC = null;
+const src = () => {
+  if (SRC) return SRC;
+  const dir = mkdtempSync(join(tmpdir(), 'lazyclip-'));
+  SRC = { dir, file: join(dir, 'wide.mp4') };
+  // 12 s, 640x360, three different colour scenes, quiet tone
+  spawnSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=640x360:d=4', '-f', 'lavfi', '-i', 'color=blue:s=640x360:d=4', '-f', 'lavfi', '-i', 'color=green:s=640x360:d=4',
+    '-f', 'lavfi', '-i', 'sine=f=300:d=12', '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1[v];[3:a]volume=0.05[a]', '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-g', '48', '-c:a', 'aac', SRC.file]);
+  return SRC;
+};
+const run = (args) => { const r = spawnSync('ffmpeg', args, { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r; };
+
+test('reframe picks the right crop for wide and tall sources', () => {
+  assert.equal(reframe({ srcW: 1920, srcH: 1080, format: '9:16', cx: 0 }).vf, 'crop=608:1080:0:0,scale=1080:1920,setsar=1');
+  assert.equal(reframe({ srcW: 1920, srcH: 1080, format: '9:16', cx: 1 }).vf, 'crop=608:1080:1312:0,scale=1080:1920,setsar=1');
+  assert.match(reframe({ srcW: 1080, srcH: 1920, format: '16:9' }).vf, /^crop=1080:608:0:656/);
+  assert.equal(reframe({ srcW: 1920, srcH: 1080, format: 'original' }), null);
+  assert.ok(reframe({ srcW: 1920, srcH: 1080, format: '1:1', fill: 'blur' }).complex.includes('boxblur'));
+  assert.equal(loudnormFilter('nope'), null); assert.deepEqual(voiceFilters('off'), []);
+});
+
+test('clip export: vertical crop, blurred fill, square, fast copy', { skip: !hasFfmpeg && 'ffmpeg not installed' }, () => {
+  const { dir, file } = src(), base = { path: file, a: 2, b: 7, srcW: 640, srcH: 360, encoder: 'libx264', quality: 'small' };
+  const cases = [
+    [{ format: '9:16', fill: 'crop', cx: 0.25 }, 1080, 1920],
+    [{ format: '9:16', fill: 'blur' }, 1080, 1920],
+    [{ format: '1:1' }, 1080, 1080],
+    [{ format: 'original' }, 640, 360],
+  ];
+  cases.forEach(([o, w, h], i) => {
+    const out = join(dir, `c${i}.mp4`); run(clipArgs({ ...base, ...o, out }));
+    const p = probe(out);
+    assert.equal(p.w, w); assert.equal(p.h, h); assert.ok(p.audio, 'keeps the sound'); assert.ok(Math.abs(p.dur - 5) < 0.15, `duration ${p.dur}`);
+  });
+  const fast = join(dir, 'fast.mp4'), args = clipArgs({ ...base, format: 'original', fast: true, out: fast });
+  assert.ok(args.includes('copy')); run(args);
+  assert.ok(Math.abs(probe(fast).dur - 5) < 2.2, 'copy cuts land near the request (on a keyframe)');
+});
+
+test('loudness target and voice cleanup reach the file', { skip: !hasFfmpeg && 'ffmpeg not installed' }, () => {
+  const { dir, file } = src(), out = join(dir, 'loud.mp4');
+  run(clipArgs({ path: file, a: 0, b: 10, srcW: 640, srcH: 360, format: 'original', encoder: 'libx264', quality: 'small', loudness: 'social', voice: 'light', out }));
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', out, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' });
+  const I = Number((r.stderr.match(/Summary:[\s\S]*?I:\s*(-?[\d.]+) LUFS/) || [])[1]);
+  assert.ok(Math.abs(I - -14) < 3, `integrated loudness ${I} LUFS, target -14`);
+});
+
+test('preview copies: small 540p proxy and a full playable copy', { skip: !hasFfmpeg && 'ffmpeg not installed' }, () => {
+  const { dir, file } = src();
+  run(proxyArgs(file, join(dir, 'proxy.mp4')));
+  const p = probe(join(dir, 'proxy.mp4')); assert.equal(p.h, 540); assert.equal(p.w, 960); assert.ok(p.audio);
+  run(proxyArgs(file, join(dir, 'full.mp4'), { full: true }));
+  assert.equal(probe(join(dir, 'full.mp4')).w, 640, 'full copy keeps the size');
+});
+
+test('scene detection finds the two cuts', { skip: !hasFfmpeg && 'ffmpeg not installed' }, () => {
+  const { file } = src(), r = spawnSync('ffmpeg', sceneArgs(file), { encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  const cuts = parseScenes(r.stderr);
+  assert.equal(cuts.length, 2, `cuts ${cuts}`);
+  assert.ok(Math.abs(cuts[0] - 4) < 0.1 && Math.abs(cuts[1] - 8) < 0.1);
+});

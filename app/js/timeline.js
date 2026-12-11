@@ -46,6 +46,7 @@ export function snapPoints(ex, clipsToo) {
   for (const x of S.texts) if (x !== ex) pts.push(x.start, x.start + x.dur);
   for (const o of S.overlays) if (o !== ex) pts.push(o.start, o.start + len(o));
   for (const a of S.music) if (a !== ex) pts.push(a.start, a.start + a.dur);
+  for (const m of S.markers || []) pts.push(m.t);
   return pts;
 }
 /** The closest point within tol, or null. */

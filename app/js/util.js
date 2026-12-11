@@ -33,3 +33,13 @@ export const cleanErr = (e) => String((e && e.message) || e).replace(/^Error inv
 
 /** Deep copy of a timeline item, without the drawing caches (keys starting with _). */
 export const cloneItem = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k[0] === '_' ? undefined : v)));
+
+/** A file path on disk as a file:// address the page can load (desktop app only). */
+export function fileUrl(p) {
+  if (!p) return '';
+  const s = String(p).replace(/\\/g, '/');
+  const enc = s.split('/').map((x, i) => (i === 0 && /^[A-Za-z]:$/.test(x) ? x : encodeURIComponent(x))).join('/');
+  return s.startsWith('/') ? 'file://' + enc : 'file:///' + enc;
+}
+/** 3723.4 -> "1:02:03" (long files) or "2:03.4" (short). */
+export const fmtLong = (t) => { t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(Math.floor(s)).padStart(2, '0')}` : `${m}:${s.toFixed(1).padStart(4, '0')}`; };

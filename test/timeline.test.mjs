@@ -65,3 +65,11 @@ test('localOf measures from each kind of start', () => {
   assert.equal(localOf(S.clips[1], 'clip', 4), 1);
   assert.equal(localOf({ start: 2 }, 'text', 2.5), 0.5);
 });
+
+import { fileUrl, fmtLong } from '../app/js/util.js';
+test('file paths become loadable file addresses on Windows, Mac and Linux', () => {
+  assert.equal(fileUrl('C:\\Users\\chris\\My Videos\\a#1.mp4'), 'file:///C:/Users/chris/My%20Videos/a%231.mp4');
+  assert.equal(fileUrl('/home/chris/clip one.mov'), 'file:///home/chris/clip%20one.mov');
+  assert.equal(fileUrl(null), '');
+  assert.equal(fmtLong(3723.4), '1:02:03'); assert.equal(fmtLong(83.25), '1:23.3');
+});

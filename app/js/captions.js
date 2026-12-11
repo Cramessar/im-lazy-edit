@@ -40,15 +40,15 @@ function working(on, msg) {
 }
 function result(text, err) { const c = document.createElement('div'); c.className = 'aic' + (err ? ' err' : ''); c.textContent = text; $('#capout').replaceChildren(c); }
 
-async function transcribe(m, modelId, language) {
-  working(true, `Reading the sound of ${m.name}…`);
+async function transcribe(m, language, say = (t) => working(true, t)) {
+  say(`Reading the sound of ${m.name}…`);
   const pcm = await DESK.captions.pcm(m.path);
   if (!pcm || !pcm.length) return [];
   const pieces = chunkSplits(pcm, SR), words = [];
   for (let i = 0; i < pieces.length; i++) {
     if (stopFlag) throw new Error('stopped');
     const [a, b] = pieces[i];
-    working(true, `Listening to ${m.name}${pieces.length > 1 ? `: part ${i + 1} of ${pieces.length}` : ''}…`);
+    say(`Listening to ${m.name}${pieces.length > 1 ? `: part ${i + 1} of ${pieces.length}` : ''}…`);
     const samples = pcm.slice(a, b);
     let out;
     try { out = await DESK.captions.run({ samples, language, word: wordMode }); }
@@ -81,7 +81,7 @@ async function generate() {
       if (stopFlag) throw new Error('stopped');
       const key = CAP.model + '|' + CAP.lang;
       if (m.words && m.wordsKey === key) continue; // already heard this file
-      m.words = await transcribe(m, modelId, language); m.wordsKey = key; saveMedia(m);
+      m.words = await transcribe(m, language); m.wordsKey = key; saveMedia(m);
     }
     const byMedia = Object.fromEntries(withPath.map((m) => [m.id, m.words || []]));
     const words = mapWordsToTimeline(items.filter((i) => byMedia[i.mid]), byMedia);
@@ -101,6 +101,24 @@ async function generate() {
     const msg = cleanErr(e);
     result(msg === 'stopped' ? 'Stopped. Nothing was changed.' : "Couldn't make captions: " + msg, msg !== 'stopped');
   } finally { off(); running = false; working(false); }
+}
+
+/** The words spoken in a file (with times in the file), heard once and kept. Used by the Clipper's AI search.
+ *  say(text) gets progress messages; shouldStop() can end it early. */
+export async function wordsFor(m, say, shouldStop = () => false) {
+  const key = CAP.model + '|' + CAP.lang;
+  if (m.words && m.wordsKey === key) return m.words;
+  if (!DESK || !m.path) throw new Error('Speech search needs the desktop app and the original file');
+  const off = DESK.captions.onProgress((p) => {
+    if (p && p.status === 'progress' && p.total) say(`Downloading the speech model (once): ${Math.round((p.loaded / p.total) * 100)}%`);
+  });
+  try {
+    say('Loading the speech model…');
+    await DESK.captions.load({ model: WHISPER_MODELS[CAP.model].id });
+    stopFlag = false; const chk = setInterval(() => { if (shouldStop()) stopFlag = true; }, 200);
+    try { m.words = await transcribe(m, CAP.lang === 'auto' ? null : CAP.lang, say); } finally { clearInterval(chk); }
+    m.wordsKey = key; saveMedia(m); return m.words;
+  } finally { off(); }
 }
 
 export function initCaptions() {

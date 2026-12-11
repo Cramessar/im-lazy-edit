@@ -1,6 +1,7 @@
 /* =====================================================================
    LAZY MODE: build a whole edit from a style recipe (see styles.js).
    ===================================================================== */
+import { DESK } from './env.js';
 import { S, uid, mediaById, newClip, mkText, commit } from './state.js';
 import { STYLES, SHAKE, FXP } from './styles.js';
 import { layout } from './timeline.js';
@@ -18,6 +19,10 @@ applyStyle('hype');
 export async function getBeats(m) {
   if (m.beats !== undefined) return m.beats;
   m.beats = null;
+  if (!m.file && DESK && m.path) { // desktop, restored or opened project: ffmpeg reads the file
+    const sr = 22050, pcm = await DESK.media.pcm(m.path, sr);
+    return (m.beats = pcm && pcm.length ? detectBeats(pcm, null, sr, m.dur) : null);
+  }
   if (!m.file) return null;
   const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!Ctx) return null;
   const ab = await new Ctx(1, 44100, 44100).decodeAudioData(await m.file.arrayBuffer());

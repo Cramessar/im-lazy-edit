@@ -39,7 +39,11 @@ export const KF_PROPS = {
   clip: { zoom: [1, 3, 0.01, 'Zoom'], px: [-0.5, 0.5, 0.01, 'Move X'], py: [-0.5, 0.5, 0.01, 'Move Y'], br: [0.3, 2, 0.05, 'Brightness'], vol: [0, 2, 0.05, 'Volume'] },
   overlay: { x: [0, 1, 0.01, 'Position X'], y: [0, 1, 0.01, 'Position Y'], scale: [0.05, 1.5, 0.01, 'Size'], rot: [-180, 180, 1, 'Rotate'], opacity: [0, 1, 0.01, 'Opacity'], vol: [0, 2, 0.05, 'Volume'] },
   text: { x: [0, 1, 0.01, 'Position X'], y: [0, 1, 0.01, 'Position Y'], size: [12, 240, 1, 'Size'], op: [0, 1, 0.01, 'Opacity'] },
+  music: { vol: [0, 2, 0.05, 'Volume'] },
 };
+/** Voice clean-up on export: light = less hum and hiss; strong = also evens out loud and quiet words. */
+export const VOICE = { off: 'As recorded', light: 'Clean up', strong: 'Clean up + even out' };
+export const LOUDNESS = { off: 'Leave as is', social: 'Social (−14 LUFS)', youtube: 'YouTube (−14 LUFS)', podcast: 'Podcast (−16 LUFS)', broadcast: 'Broadcast (−23 LUFS)' };
 
 /* ---------- Auto-caption looks ----------
    mode: color = the spoken word changes colour; box = a coloured box behind it;

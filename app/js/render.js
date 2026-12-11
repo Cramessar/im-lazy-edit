@@ -45,7 +45,13 @@ export function draw() {
 
 /* ---------- Main track ---------- */
 function drawClip(c, t, W, Hh) {
-  const m = mediaById(c.mid); if (!m || !m.el) return;
+  const m = mediaById(c.mid); if (!m) return;
+  if (!m.el) { // missing file: a clear placeholder, so the edit still makes sense
+    ctx.fillStyle = '#2a2a2e'; ctx.fillRect(0, 0, W, Hh); ctx.fillStyle = '#ffb347'; ctx.textAlign = 'center';
+    ctx.font = `700 ${Math.round(W / 22)}px Outfit, sans-serif`; ctx.fillText('Missing file', W / 2, Hh / 2 - W / 40);
+    ctx.fillStyle = '#ccc'; ctx.font = `${Math.round(W / 32)}px Outfit, sans-serif`; ctx.fillText(m.name.slice(0, 40), W / 2, Hh / 2 + W / 30);
+    return;
+  }
   const local = t - c._s;
   let a = 1, sc = 1, tx = 0, ty = 0, rot = 0, blur = 0, flash = 0;
   // Transition in: the first half second of a clip
@@ -91,7 +97,7 @@ function drawClip(c, t, W, Hh) {
 
 /* ---------- Overlays (picture-in-picture) ---------- */
 function drawOverlay(o, t, W, Hh) {
-  const m = mediaById(o.mid); if (!m) return;
+  const m = mediaById(o.mid); if (!m || m.offline) return;
   const el = m.kind === 'video' ? ovEl(o, m) : m.el;
   if (!el || (m.kind === 'video' && el.readyState < 2)) { o._box = null; return; }
   const local = t - o.start, d = len(o);

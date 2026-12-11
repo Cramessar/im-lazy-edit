@@ -14,6 +14,23 @@ contextBridge.exposeInMainWorld('lazyDesktop', {
   finish: (id) => ipcRenderer.invoke('export:finish', id),
   cancel: (id) => ipcRenderer.invoke('export:cancel', id),
   reveal: (file) => ipcRenderer.invoke('shell:reveal', file),
+  // Files and media jobs (ffmpeg)
+  media: {
+    probe: (file) => ipcRenderer.invoke('media:probe', file),
+    exists: (files) => ipcRenderer.invoke('media:exists', files),
+    envelope: (file) => ipcRenderer.invoke('media:envelope', file),
+    pcm: (file, sr) => ipcRenderer.invoke('media:pcm', file, sr),
+    scenes: (o) => ipcRenderer.invoke('media:scenes', o),
+    proxy: (o) => ipcRenderer.invoke('media:proxy', o),
+    cancel: (job) => ipcRenderer.invoke('media:cancel', job),
+    exportClips: (o) => ipcRenderer.invoke('clips:export', o),
+    chooseFolder: (title) => ipcRenderer.invoke('dialog:folder', title),
+    onProgress: (cb) => { const f = (_e, p) => cb(p); ipcRenderer.on('media:progress', f); ipcRenderer.on('clips:progress', f); return () => { ipcRenderer.removeListener('media:progress', f); ipcRenderer.removeListener('clips:progress', f); }; },
+  },
+  project: {
+    save: (o) => ipcRenderer.invoke('project:save', o),
+    open: () => ipcRenderer.invoke('project:open'),
+  },
   // Auto-captions: Whisper runs in the desktop app, not in the page
   captions: {
     pcm: (file) => ipcRenderer.invoke('captions:pcm', file),

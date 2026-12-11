@@ -5,7 +5,7 @@
    the playhead automatically, like CapCut.
    ===================================================================== */
 import { S, selObj, mediaById, commit, commitOnce, H } from './state.js';
-import { FILTERS, FX, TRANS, ANIMS, SPEEDS, FONTS, STICKERS, KF_PROPS, BLENDS, MASKS, OV_ANIMS, CAPTION_STYLES } from './constants.js';
+import { FILTERS, FX, TRANS, ANIMS, SPEEDS, FONTS, STICKERS, KF_PROPS, BLENDS, MASKS, OV_ANIMS, CAPTION_STYLES, VOICE } from './constants.js';
 import { len, layout, startOf, spanOf } from './timeline.js';
 import { val, keysOf, hasKeyAt, setKey, removeKey, setProp, keyTimes, nextKey, clearKeys } from './keyframes.js';
 import { spreadWords } from './captions-core.js';
@@ -17,6 +17,7 @@ import { canJoin, join, clipToOverlay, overlayToClip } from './edit.js';
 import { renderTL } from './timeline-ui.js';
 import { seek } from './playback.js';
 import { saveSoon } from './storage.js';
+import { autoDuck, unDuck, cutSilences } from './audio-tools.js';
 
 /** Seconds into the selected item at the playhead, kept inside the item. */
 function localNow(o, type) { layout(); return clamp(S.t - startOf(o, type), 0, spanOf(o, type)); }
@@ -34,7 +35,7 @@ export function renderSide() {
     const cl = checklist();
     el.innerHTML = `<h3>Your video</h3><p class="mu" style="margin:0">${cl.filter((i) => i.ok).length} of ${cl.length} done. Tap a clip on the timeline for ideas about that part.</p>
     <ul class="chk">${cl.map((i) => `<li class="${i.ok ? 'ok' : ''}"><i>${i.ok ? '✓' : ''}</i><span>${i.t}</span>${i.ok ? '' : `<button data-na="${i.a}">${i.b}</button>`}</li>`).join('')}</ul>
-    <h4>Shortcuts</h4><ul class="keys"><li><kbd>Space</kbd> play or pause</li><li><kbd>S</kbd> split at playhead</li><li><kbd>K</kbd> keyframe the last setting you changed</li><li><kbd>Del</kbd> delete</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</li><li><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate</li><li><kbd>←</kbd> <kbd>→</kbd> step a frame</li><li><kbd>Ctrl</kbd>+scroll zooms the timeline</li></ul>
+    <h4>Shortcuts</h4><ul class="keys"><li><kbd>Space</kbd> play or pause</li><li><kbd>S</kbd> split at playhead</li><li><kbd>K</kbd> (stopped) keyframe the last setting you changed</li><li><kbd>Del</kbd> delete</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</li><li><kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate</li><li><kbd>←</kbd> <kbd>→</kbd> step a frame</li><li><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> play backward, stop, forward (press again for faster)</li><li><kbd>Q</kbd> / <kbd>W</kbd> trim start / end to playhead</li><li><kbd>M</kbd> marker</li><li><kbd>I</kbd> / <kbd>O</kbd> select time from / to playhead; <kbd>Del</kbd> cuts it out of every track</li><li><kbd>Ctrl</kbd>/<kbd>Shift</kbd>+click to select several; <kbd>Alt</kbd>+<kbd>←</kbd><kbd>→</kbd> nudge</li><li><kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Ctrl</kbd>+<kbd>O</kbd> open</li><li><kbd>Shift</kbd>+<kbd>Z</kbd> fit · <kbd>Ctrl</kbd>+scroll zooms</li></ul>
     <p class="mu">Drag clips to reorder, drag edges to trim. Blocks snap to the playhead and to each other.</p>`;
     return;
   }
@@ -47,7 +48,7 @@ export function renderSide() {
     <h4>Effect</h4>${chips('fx', FX, o.fx)}${slider('shake', 'Camera shake', o.shake || 0, 0, 1, 0.05)}
     <h4>Transition in</h4>${chips('trans', TRANS, o.trans)}
     <h4>Speed</h4>${chips('speed', SPEEDS, o.speed, true)}
-    ${m.kind === 'video' ? '<h4>Sound</h4>' + kslider('clip', o, 'vol') : ''}
+    ${m.kind === 'video' ? '<h4>Sound</h4>' + kslider('clip', o, 'vol') + voiceChips(o) + '<div class="row"><button data-act="silence" title="Split this clip at its pauses and remove them">Cut out silences</button></div>' : ''}
     <h4>Frame and motion</h4>${chips('fit', ['fill', 'fit'], o.fit)}${kslider('clip', o, 'zoom')}${kslider('clip', o, 'px')}${kslider('clip', o, 'py')}
     <div class="row" style="margin-top:6px"><button data-act="rot">Rotate 90°</button><button data-act="flip">Flip</button></div>
     <h4>Keyframes</h4>${kbar()}
@@ -62,7 +63,7 @@ export function renderSide() {
     <h4>Entrance</h4>${chips('anim', OV_ANIMS, o.anim)}
     <h4>Colour</h4>${chips('filter', Object.keys(FILTERS), o.filter)}${slider('br', 'Brightness', o.br, 0.3, 2, 0.05)}${slider('co', 'Contrast', o.co, 0.3, 2, 0.05)}${slider('sa', 'Saturation', o.sa, 0, 3, 0.05)}
     <h4>Speed</h4>${chips('speed', SPEEDS, o.speed, true)}
-    ${m && m.kind === 'video' ? '<h4>Sound</h4>' + kslider('overlay', o, 'vol') : ''}
+    ${m && m.kind === 'video' ? '<h4>Sound</h4>' + kslider('overlay', o, 'vol') + voiceChips(o) : ''}
     <h4>Keyframes</h4>${kbar()}
     <div class="row"><button data-act="tomain">Move to main track</button></div>`;
   } else if (k === 'text') {
@@ -81,16 +82,21 @@ export function renderSide() {
   } else {
     const m = mediaById(o.mid);
     el.innerHTML = `<h3>Music</h3><p class="mu" style="margin:0">${esc(m ? m.name : '')} · ${fmt(o.dur)} used</p>
-    <h4>Sound</h4>${slider('vol', 'Volume', o.vol, 0, 1.5, 0.05)}${check('fade', 'Fade in and out', o.fade)}
+    <h4>Sound</h4>${kslider('music', o, 'vol')}${check('fade', 'Fade in and out', o.fade)}
     <div class="row"><button data-act="fitmusic">Fit to video length</button></div>
+    <h4>Duck under speech</h4><p class="mu" style="margin:0 0 6px">Lowers the song whenever someone talks in your clips, as volume keyframes you can adjust.</p>
+    <div class="row"><button data-act="duck" data-lv="0.3">Duck</button><button data-act="duck" data-lv="0.12">Duck more</button>${keysOf(o, 'vol') ? '<button data-act="unduck">Remove</button>' : ''}</div>
+    <h4>Keyframes</h4>${kbar()}
     <p class="mu">Drag the block's edges to trim the song. Anything past the dashed line is cut on export.</p>`;
   }
   updKeyUI();
 }
 
 /** Bring the animatable sliders and ◆ buttons in line with the playhead (no rebuild, keeps focus). */
+const voiceChips = (o) => `<p class="mu" style="margin:8px 0 4px">Voice clean-up <small>(on desktop export)</small></p><div class="chips">${Object.entries(VOICE).map(([k, l]) => `<button data-set="voice" data-v="${k}" class="${(o.voice || 'off') === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+
 export function updKeyUI() {
-  const o = selObj(); if (!o || !S.sel || S.sel.type === 'music') return;
+  const o = selObj(); if (!o || !S.sel) return;
   const type = S.sel.type, local = localNow(o, type);
   document.querySelectorAll('#insp [data-kf]').forEach((inp) => {
     const p = inp.dataset.prop, v = val(o, p, local);
@@ -131,6 +137,9 @@ export function initInspector() {
       if (a === 'join') { join(o); return; }
       if (a === 'toov') { clipToOverlay(o); return; }
       if (a === 'tomain') { overlayToClip(o); return; }
+      if (a === 'duck') { autoDuck(o, +b.dataset.lv); return; }
+      if (a === 'unduck') { unDuck(o); return; }
+      if (a === 'silence') { cutSilences(o); return; }
       commit();
       if (a === 'all') { S.clips.forEach((c, i) => { if (c === o) return; Object.assign(c, { filter: o.filter, br: o.br, co: o.co, sa: o.sa, fx: o.fx, fit: o.fit }); if (i) c.trans = o.trans; }); toast('Look copied to every clip'); }
       else if (a === 'center') { o.x = 0.5; o.y = 0.5; if (o.kf) { delete o.kf.x; delete o.kf.y; } }

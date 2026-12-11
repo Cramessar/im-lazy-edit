@@ -18,6 +18,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 require('./ai'); // AI providers: API keys, Ollama, OpenAI-compatible servers
 require('./captions'); // auto-captions with Whisper, on this PC
+require('./media'); // waveforms, silences, scenes, preview copies, Clipper export, project files
 const { encoderArgs, buildAudio, exportArgs } = require('./export-args');
 
 const { FF } = require('./ffmpeg-path'); // which ffmpeg to run (bundled, or FFMPEG_PATH)
@@ -119,7 +120,7 @@ const jobs = new Map();
 let nextJob = 1;
 
 async function startJob(o) {
-  const audio = await buildAudio(o.audio || [], o.duration, hasAudio, (p) => fs.existsSync(p));
+  const audio = await buildAudio(o.audio || [], o.duration, hasAudio, (p) => fs.existsSync(p), { loudness: o.loudness || null });
   const args = exportArgs(o, audio);
   const proc = spawn(FF, args, { windowsHide: true });
   const job = { proc, out: o.out, err: '' };

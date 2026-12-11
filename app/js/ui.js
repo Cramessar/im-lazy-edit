@@ -5,13 +5,13 @@
 import { S } from './state.js';
 import { SIZES } from './constants.js';
 import { $ } from './util.js';
-import { renderTL, zoom, closePop, popOpen } from './timeline-ui.js';
+import { renderTL, zoom, zoomFit, closePop, popOpen } from './timeline-ui.js';
 import { renderSide, keyLast } from './inspector.js';
 import { renderNext } from './guide.js';
 import { renderTune } from './lazy.js';
 import { cv } from './render.js';
-import { toggle, seek } from './playback.js';
-import { undo, redo, split, dup, del } from './edit.js';
+import { toggle, seek, shuttle } from './playback.js';
+import { undo, redo, split, dup, del, addMarker, trimEdge, nudge, setRangeEdge, rangeCut, rangeKeep } from './edit.js';
 import { importFiles } from './media.js';
 
 let tt = 0;
@@ -34,7 +34,10 @@ export function initUI() {
   $('#ff').addEventListener('click', () => seek(S.t + 1 / 30));
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
   $('#split').addEventListener('click', split); $('#dup').addEventListener('click', dup); $('#del').addEventListener('click', del);
-  $('#zin').addEventListener('click', () => zoom(1.4)); $('#zout').addEventListener('click', () => zoom(1 / 1.4));
+  $('#zin').addEventListener('click', () => zoom(1.4)); $('#zout').addEventListener('click', () => zoom(1 / 1.4)); $('#zfit').addEventListener('click', zoomFit);
+  $('#mark').addEventListener('click', () => addMarker());
+  $('#rdel').addEventListener('click', rangeCut); $('#rkeep').addEventListener('click', rangeKeep);
+  $('#rclr').addEventListener('click', () => { S.range = null; renderTL(); });
   $('#aspect').addEventListener('change', (e) => { const [w, h] = SIZES[e.target.value]; cv.width = w; cv.height = h; S.dirty = true; });
   $('#lazyTop').addEventListener('click', () => { tab('lazy'); $('#left').scrollIntoView({ block: 'nearest' }); });
   addEventListener('keydown', (e) => {
@@ -45,9 +48,21 @@ export function initUI() {
     else if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if (mod && k === 'y') { e.preventDefault(); redo(); }
     else if (mod && k === 'd') { e.preventDefault(); dup(); }
-    else if (k === 's' && !mod) split();
-    else if (k === 'k' && !mod) keyLast();
+    else if (mod) return;
+    else if (k === 's') split();
+    else if (k === 'k') { if (S.playing) shuttle(0); else keyLast(); } // K stops shuttle; when stopped, it sets a keyframe
+    else if (k === 'j') shuttle(-1);
+    else if (k === 'l') shuttle(1);
+    else if (k === 'm') addMarker();
+    else if (k === 'q') trimEdge('start');
+    else if (k === 'w') trimEdge('end');
+    else if (k === 'i') setRangeEdge('a');
+    else if (k === 'o') setRangeEdge('b');
+    else if (k === 'z' && e.shiftKey) zoomFit();
+    else if (k === 'escape' && (S.range || S.multi.length)) { S.range = null; S.multi = []; renderTL(); }
     else if (k === 'delete' || k === 'backspace') { e.preventDefault(); del(); }
+    else if (k === 'arrowleft' && e.altKey) { e.preventDefault(); nudge(-1, e.shiftKey); }
+    else if (k === 'arrowright' && e.altKey) { e.preventDefault(); nudge(1, e.shiftKey); }
     else if (k === 'arrowleft') { e.preventDefault(); seek(S.t - (e.shiftKey ? 1 : 1 / 30)); }
     else if (k === 'arrowright') { e.preventDefault(); seek(S.t + (e.shiftKey ? 1 : 1 / 30)); }
   });

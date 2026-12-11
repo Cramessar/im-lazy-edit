@@ -59,3 +59,16 @@ test('text and music ops; unknown ops and junk are ignored', () => {
   assert.equal(S.music[0].vol, 1.5); assert.equal(S.music[0].fade, false);
   assert.equal(log.length, 4);
 });
+
+import { validateClipSuggestions } from '../app/js/plan.js';
+test('AI clip ideas are cleaned up: inside the video, 5-90 s, no overlaps', () => {
+  const out = validateClipSuggestions([
+    { start: 10, end: 40, title: 'Big reveal', why: 'laughs' },
+    { start: 30, end: 50, title: 'overlaps the first' },
+    { start: 100, end: 300, title: 'too long' },
+    { start: 'x', end: 5 }, { start: 70, end: 72 }, null,
+    { start: 590, end: 700, title: '' },
+  ], 600);
+  assert.deepEqual(out.map((c) => [c.start, c.end, c.title]), [[10, 40, 'Big reveal'], [100, 190, 'too long'], [590, 600, 'Clip']]);
+  assert.deepEqual(validateClipSuggestions('nope', 10), []);
+});

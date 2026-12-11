@@ -79,3 +79,22 @@ export function applyOps(ops, log = []) {
   S.clips = S.clips.filter((c) => !delC.has(c)); S.texts = S.texts.filter((x) => !delT.has(x));
   return log;
 }
+
+/**
+ * Clip ideas from the AI ("best moments"): keep only usable ones.
+ * Each becomes {start, end, title, why}, inside the video, 5 to 90 s long, not overlapping.
+ */
+export function validateClipSuggestions(list, dur, { min = 5, max = 90 } = {}) {
+  const out = [];
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!c || typeof c !== 'object') continue;
+    let s = Number(c.start), e = Number(c.end);
+    if (!Number.isFinite(s) || !Number.isFinite(e)) continue;
+    s = clamp(s, 0, dur); e = clamp(e, 0, dur);
+    if (e - s < min) continue;
+    if (e - s > max) e = s + max;
+    if (out.some((o) => s < o.end && e > o.start)) continue;
+    out.push({ start: Math.round(s * 100) / 100, end: Math.round(e * 100) / 100, title: String(c.title || 'Clip').trim().slice(0, 60) || 'Clip', why: String(c.why || '').trim().slice(0, 160) });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}

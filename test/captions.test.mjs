@@ -64,3 +64,13 @@ test('captions break on pauses, punctuation and length', () => {
   const many = Array.from({ length: 10 }, (_, i) => w('w' + i, i * 0.35));
   assert.ok(groupWords(many, { maxWords: 4 }).every((x) => x.words.length <= 4));
 });
+
+import { transcriptOf } from '../app/js/captions-core.js';
+test('transcript for AI clip search: lines break at pauses and long files are thinned evenly', () => {
+  const words = [{ w: 'hello', s: 0, e: 0.4 }, { w: 'there', s: 0.5, e: 0.9 }, { w: 'next', s: 3, e: 3.3 }];
+  assert.equal(transcriptOf(words), '[0.0] hello there\n[3.0] next');
+  const many = Array.from({ length: 2000 }, (_, i) => ({ w: 'word' + i, s: i * 2, e: i * 2 + 0.5 }));
+  const t = transcriptOf(many, 5000), lines = t.split('\n');
+  assert.ok(t.length <= 5200 && lines.length > 100, 'fits the limit but keeps many lines');
+  assert.ok(lines[0].startsWith('[0.0]') && Number(lines.at(-1).match(/\[([\d.]+)\]/)[1]) > 3500, 'covers start to end');
+});

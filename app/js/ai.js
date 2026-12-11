@@ -109,7 +109,7 @@ async function applyPlan(p) {
 }
 
 /* ---------- Asking ---------- */
-async function aiAsk(system, user) {
+export async function aiAsk(system, user) {
   if (DESK) return DESK.ai.chat({ system, user });
   if (sampleFn) { aiCtl = new AbortController(); const r = await sampleFn(system + '\n\n' + user, { signal: aiCtl.signal, cache: false }); return r.text; }
   throw new Error('AI is not available here.');

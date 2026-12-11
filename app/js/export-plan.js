@@ -20,15 +20,16 @@ export function audioPlan(d) {
     if (!keys && o.vol <= 0) return;
     if (!m.path) { missing++; return; }
     const span = Math.min(len(o), d - at);
-    segs.push({ path: m.path, in: o.in, out: o.in + span * o.speed, speed: o.speed, vol: o.vol, volKeys: keys ? keys.map((k) => ({ t: k.t, v: k.v })) : null, at, fade: false });
+    segs.push({ path: m.path, in: o.in, out: o.in + span * o.speed, speed: o.speed, vol: o.vol, volKeys: keys ? keys.map((k) => ({ t: k.t, v: k.v })) : null, at, fade: false, voice: o.voice && o.voice !== 'off' ? o.voice : undefined });
   };
   if (!S.muteV) for (const c of S.clips) add(mediaById(c.mid), c, c._s, true);
   if (!S.muteO) for (const o of S.overlays) add(mediaById(o.mid), o, o.start, true);
   if (!S.muteM) for (const a of S.music) {
-    const m = mediaById(a.mid); if (!m || a.vol <= 0 || a.start >= d) continue;
+    const keys = keysOf(a, 'vol');
+    const m = mediaById(a.mid); if (!m || (!keys && a.vol <= 0) || a.start >= d) continue;
     if (!m.path) { missing++; continue; }
     const dur = Math.min(a.dur, d - a.start);
-    segs.push({ path: m.path, in: a.in, out: a.in + dur, speed: 1, vol: a.vol, volKeys: null, at: a.start, fade: a.fade });
+    segs.push({ path: m.path, in: a.in, out: a.in + dur, speed: 1, vol: a.vol, volKeys: keys ? keys.map((k) => ({ t: k.t, v: k.v })) : null, at: a.start, fade: a.fade });
   }
   return { segs, missing };
 }

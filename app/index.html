@@ -18,9 +18,10 @@
     <span><b>im lazy</b> edit for me</span>
   </div>
   <label>Size <select id="aspect"><option value="9:16">9:16 vertical</option><option value="16:9">16:9 wide</option><option value="1:1">1:1 square</option></select></label>
-  <span id="saved" class="mu"></span>
+  <span class="proj"><b id="projname">Untitled</b> <span id="saved" class="mu"></span></span>
+  <button id="clipbtn" title="Find and cut clips from a long video (streams, podcasts, camera footage)">Clipper</button>
   <button id="aiset" title="Set up AI: API keys or local models">AI setup</button>
-  <button id="newp" title="Start a new project">New</button>
+  <span class="grp"><button id="newp" title="Start a new project">New</button><button id="openp" title="Open a project file (Ctrl+O)">Open</button><button id="savep" title="Save the project as a file (Ctrl+S, Ctrl+Shift+S to save as)">Save</button></span>
   <button id="lazyTop">Edit it for me</button>
   <button id="exp" class="pri">Export</button>
 </header>
@@ -34,6 +35,7 @@
     <p class="mu">Or drop files anywhere. Tap a file to add it to the end of the main track, or <b>+ Overlay</b> to put it on top as picture-in-picture.</p>
     <h4 style="margin-top:4px">Blank card for titles</h4>
     <div class="chips" id="cards"></div>
+    <label class="cbx" hidden><input type="checkbox" id="useproxy" checked> Smooth editing for 4K and long videos (makes small preview copies; exports use the originals)</label>
     <h4>Your media</h4>
     <div class="grid" id="mlist"></div>
     <p class="mu">The three sample cards are placeholder images, so the editor isn't empty when it opens.</p>
@@ -77,7 +79,7 @@
     <button id="fb" title="Back one frame" aria-label="Back one frame">‹</button>
     <button id="play" aria-label="Play"><svg id="pico" width="20" height="20" viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg></button>
     <button id="ff" title="Forward one frame" aria-label="Forward one frame">›</button>
-    <span id="time">0:00.0 / 0:00.0</span>
+    <span id="time">0:00.0 / 0:00.0</span><span id="rate" class="mu"></span>
   </div>
   <div id="next" role="status"></div>
 </section>
@@ -90,8 +92,11 @@
   <div class="bar">
     <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
     <button id="split" title="Split at playhead (S)">Split</button><button id="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button id="del" title="Delete (Del)">Delete</button>
+    <button id="mark" title="Add a marker at the playhead (M)">Marker</button>
+    <span id="rngbar" hidden><span id="rnglen" class="mu"></span><button id="rdel" title="Cut this stretch out of every track and close the gap (Delete)">Cut out</button><button id="rkeep" title="Keep only this stretch">Keep only this</button><button id="rclr" aria-label="Clear the selection">✕</button></span>
     <span class="sp"></span>
-    <button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button>
+    <span class="mu tlhint">Shift-drag the ruler to select time</span>
+    <button id="zout" aria-label="Zoom out">−</button><button id="zfit" title="Fit the whole edit (Shift+Z)">Fit</button><button id="zin" aria-label="Zoom in">+</button>
   </div>
   <div id="tlb">
   <div id="heads">
@@ -102,6 +107,7 @@
   </div>
   <div id="tl"><div id="tin">
     <div id="ruler"></div>
+    <div id="rng" hidden></div>
     <div class="trk" id="tv"></div>
     <div class="trk" id="to"></div>
     <div class="trk" id="tx"></div>
@@ -122,11 +128,51 @@
     <label class="fld">Quality <select id="dq"><option value="high">High</option><option value="balanced" selected>Balanced</option><option value="small">Small file</option></select></label>
     <label class="fld">Frame rate <select id="dfps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
     <label class="fld">Resolution <select id="dres"></select></label>
+    <label class="fld" title="Makes the final mix as loud as each platform expects, so viewers don't reach for the volume">Loudness <select id="dloud"><option value="social" selected>Social (−14 LUFS)</option><option value="youtube">YouTube (−14 LUFS)</option><option value="podcast">Podcast (−16 LUFS)</option><option value="broadcast">Broadcast (−23 LUFS)</option><option value="off">Leave as is</option></select></label>
     <button class="pri" id="dgo">Choose where to save</button>
   </div>
   <video id="mout" controls playsinline hidden></video>
   <div class="row" style="margin:0"><button id="msave" class="pri" hidden>Save video</button><button id="dshow" class="pri" hidden>Show in folder</button><button id="mclose">Cancel</button></div>
 </div></div>
+<section id="clipper" hidden aria-label="Clipper">
+  <div class="clhead">
+    <b>Clipper</b>
+    <label>Source <select id="clsrc"></select></label>
+    <span class="mu clkeys">J K L shuttle · I / O mark · Enter add · ← → 1 s (Shift 5 s) · , . frame · Esc close</span>
+    <button id="clclose">Back to editor</button>
+  </div>
+  <div class="clmain">
+    <div class="clleft">
+      <div id="clvw"><video id="clv" playsinline preload="auto"></video><div id="clcrop" hidden title="Drag to choose what the vertical crop shows"></div></div>
+      <div class="clctl">
+        <button id="clplay" class="pri">Play</button><span id="clrate" class="mu"></span>
+        <span id="cltime">0:00.0 / 0:00.0</span>
+        <button id="clin" title="Mark In (I)">In</button><button id="clout" title="Mark Out (O)">Out</button>
+        <span id="clmarks" class="mu"></span>
+        <button id="cladd" class="pri" disabled title="Add the marked range to the clip bin (Enter)">+ Add clip</button>
+      </div>
+      <div class="clstrips">
+        <div class="clovw"><canvas id="clov" aria-label="Whole file waveform: click to jump, drag to mark"></canvas><i id="clvwin"></i></div>
+        <canvas id="cldet" aria-label="Zoomed waveform around the playhead: drag to mark, scroll to zoom"></canvas>
+        <p class="mu cllegend"><i style="background:#2fa8ec"></i>speech <i style="background:#f5c518"></i>found <i style="background:#ff5c39"></i>in bin <i style="background:#b38cff"></i>shot cut · scroll the lower strip to zoom</p>
+      </div>
+    </div>
+    <div class="clright">
+      <div id="clbusy" class="clbusy" hidden role="status"></div>
+      <h3>Find moments</h3>
+      <div id="clfind"></div>
+      <h3>Clip bin <span id="clbinn" class="mu"></span></h3>
+      <div id="clbin"></div>
+      <button id="clall" class="wide" disabled>Send all to timeline</button>
+      <details id="clexpbox"><summary>Export clips as separate files</summary>
+        <div id="clopts"></div>
+        <button id="clexp" class="pri wide" disabled>Export clips</button>
+        <button id="clshow" class="wide" hidden>Show in folder</button>
+        <p class="mu" id="clexpnote"></p>
+      </details>
+    </div>
+  </div>
+</section>
 <div id="aimodal" hidden><div class="box" id="aibox"></div></div>
 <div id="toast" role="status"></div>
 <div id="pool"></div>
@@ -134,5 +180,6 @@
 <input type="file" id="fileV" multiple accept="video/*,image/*" hidden>
 <input type="file" id="fileO" multiple accept="video/*,image/*" hidden>
 <input type="file" id="fileA" multiple accept="audio/*" hidden>
+<input type="file" id="projfile" accept=".lazyedit,.json,application/json" hidden>
 </body>
 </html>

@@ -5,7 +5,8 @@
 import { S, uid, mediaById, arrOf, selObj, newClip, newOverlay, mkText, commit, undoSnap, redoSnap, cloneItem } from './state.js';
 import { len, layout, clipAt, localOf } from './timeline.js';
 import { splitKeys } from './keyframes.js';
-import { $ } from './util.js';
+import { $, fmt } from './util.js';
+import { rippleDelete, keepOnly, trimTo } from './ripple.js';
 import { refresh, toast } from './ui.js';
 import { pruneOverlayEls } from './media.js';
 
@@ -61,9 +62,66 @@ export function split() {
   S.clips.splice(S.clips.indexOf(c) + 1, 0, c2); S.sel = { type: 'clip', id: c2.id }; refresh();
 }
 export function del() {
-  const o = selObj(); if (!o) return toast('Select something on the timeline first');
-  commit(); const a = arrOf(S.sel.type); a.splice(a.indexOf(o), 1); S.sel = null;
+  if (S.range && S.range.b - S.range.a > 0.01) return rangeCut();
+  const list = selected();
+  if (!list.length) return toast('Select something on the timeline first');
+  commit();
+  for (const { type, o } of list) { const a = arrOf(type); const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); }
+  S.sel = null; S.multi = [];
   pruneOverlayEls(); refresh();
+  if (list.length > 1) toast(`${list.length} items deleted`);
+}
+/** Everything selected: the multi-selection, or the one selected item. */
+export function selected() {
+  const refs = S.multi.length ? S.multi : S.sel ? [S.sel] : [];
+  return refs.map((r) => ({ type: r.type, o: arrOf(r.type).find((x) => x.id === r.id) })).filter((x) => x.o);
+}
+
+/* ---------- Time-range edits (Shift-drag the ruler, or I / O) ---------- */
+export function setRangeEdge(edge) {
+  const t = S.t, r = S.range || { a: 0, b: layout() };
+  if (edge === 'a') S.range = { a: t, b: Math.max(t, r.b > t ? r.b : layout()) };
+  else S.range = { a: Math.min(t, r.a < t ? r.a : 0), b: t };
+  refresh();
+}
+export function rangeCut() {
+  const r = S.range; if (!r) return;
+  commit(); rippleDelete(r.a, r.b); S.range = null; S.sel = null; S.multi = [];
+  S.t = Math.min(S.t, r.a); pruneOverlayEls(); refresh();
+  toast(`Cut out ${fmt(r.b - r.a)} from every track. Undo puts it back.`);
+}
+export function rangeKeep() {
+  const r = S.range; if (!r) return;
+  commit(); keepOnly(r.a, r.b); S.range = null; S.sel = null; S.multi = []; S.t = 0;
+  pruneOverlayEls(); refresh(); toast('Kept only the selected stretch. Undo brings the rest back.');
+}
+
+/* ---------- Markers, trims, nudges ---------- */
+export function addMarker(t = S.t, label = '') {
+  if ((S.markers || []).some((m) => Math.abs(m.t - t) < 0.05)) return;
+  commit(); S.markers = [...(S.markers || []), { t: Math.round(t * 1000) / 1000, label }].sort((a, b) => a.t - b.t);
+  refresh(); toast(`Marker ${S.markers.length} at ${fmt(t)}. Blocks snap to it.`);
+}
+/** Q trims the start of the selected item (or the clip under the playhead) to the playhead, W the end. */
+export function trimEdge(edge) {
+  layout();
+  let list = selected();
+  if (!list.length) { const c = clipAt(S.t); if (c) list = [{ type: 'clip', o: c }]; }
+  if (!list.length) return toast('Select something, or put the playhead over a clip');
+  commit();
+  const ok = list.filter(({ type, o }) => trimTo(o, type, edge, S.t)).length;
+  if (!ok) { undoSnap(); return toast('The playhead has to be inside the item to trim it'); }
+  if (edge === 'start' && list.some((x) => x.type === 'clip')) { layout(); const c = list.find((x) => x.type === 'clip').o; S.t = c._s; }
+  refresh();
+}
+/** Alt + arrows: move selected overlays, texts and songs by one frame (Shift: one second). */
+export function nudge(dir, big) {
+  const list = selected().filter((x) => x.type !== 'clip');
+  if (!list.length) return toast(selected().length ? 'Main-track clips move by dragging; nudge works on overlays, text and music' : 'Select an overlay, text or song first');
+  commit();
+  const d = dir * (big ? 1 : 1 / 30);
+  for (const { o } of list) o.start = Math.max(0, Math.round((o.start + d) * 1000) / 1000);
+  refresh();
 }
 export function dup() {
   const o = selObj(); if (!o) return; commit();
