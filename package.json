@@ -1,18 +1,21 @@
 {
   "name": "im-lazy-edit",
   "productName": "im lazy edit for me",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A short-video editor for your desktop that exports on your GPU or CPU with ffmpeg.",
   "main": "src/main.js",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
+    "serve": "node scripts/serve.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "dist:linux": "electron-builder --linux"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.0",
     "ffmpeg-static": "^5.2.0"
   },
   "devDependencies": {
@@ -29,7 +32,11 @@
       "package.json"
     ],
     "asarUnpack": [
-      "node_modules/ffmpeg-static/**"
+      "node_modules/ffmpeg-static/**",
+      "node_modules/onnxruntime-node/**",
+      "node_modules/onnxruntime-common/**",
+      "node_modules/sharp/**",
+      "node_modules/@img/**"
     ],
     "directories": {
       "buildResources": "build",

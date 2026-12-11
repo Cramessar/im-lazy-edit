@@ -1,0 +1,19 @@
+# Runs the test suite on every push and pull request.
+# The tests need no packages: they use Node's built-in test runner.
+# ffmpeg is installed so the export tests can render a real file.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm test

@@ -14,6 +14,13 @@ contextBridge.exposeInMainWorld('lazyDesktop', {
   finish: (id) => ipcRenderer.invoke('export:finish', id),
   cancel: (id) => ipcRenderer.invoke('export:cancel', id),
   reveal: (file) => ipcRenderer.invoke('shell:reveal', file),
+  // Auto-captions: Whisper runs in the desktop app, not in the page
+  captions: {
+    pcm: (file) => ipcRenderer.invoke('captions:pcm', file),
+    load: (o) => ipcRenderer.invoke('captions:load', o),
+    run: (o) => ipcRenderer.invoke('captions:run', o),
+    onProgress: (cb) => { const f = (_e, p) => cb(p); ipcRenderer.on('captions:progress', f); return () => ipcRenderer.removeListener('captions:progress', f); },
+  },
   // AI: the page can use the AI and change settings, but can never read a saved key
   ai: {
     getConfig: () => ipcRenderer.invoke('ai:getConfig'),

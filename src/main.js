@@ -17,21 +17,10 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 require('./ai'); // AI providers: API keys, Ollama, OpenAI-compatible servers
+require('./captions'); // auto-captions with Whisper, on this PC
+const { encoderArgs, buildAudio, exportArgs } = require('./export-args');
 
-// ---------- Where is ffmpeg? ------------------------------------------------
-// 1. FFMPEG_PATH env var, if you want to use your own build
-// 2. the copy bundled by the ffmpeg-static package
-// 3. plain "ffmpeg" from your PATH
-function ffmpegPath() {
-  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
-  try {
-    // Inside a packaged app the binary is unpacked next to app.asar
-    return require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
-  } catch {
-    return 'ffmpeg';
-  }
-}
-const FF = ffmpegPath();
+const { FF } = require('./ffmpeg-path'); // which ffmpeg to run (bundled, or FFMPEG_PATH)
 
 // ---------- Window ----------------------------------------------------------
 let win = null;
@@ -115,23 +104,6 @@ async function probeEncoders() {
   return found;
 }
 
-// Encoder settings for each quality level. Lower numbers = better quality, bigger file.
-function encoderArgs(enc, quality) {
-  const n = { high: 18, balanced: 23, small: 28 }[quality] ?? 23;
-  switch (enc) {
-    case 'h264_nvenc':
-      return ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', String(n + 1), '-b:v', '0', '-pix_fmt', 'yuv420p'];
-    case 'h264_amf':
-      return ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', String(n), '-qp_p', String(n + 2), '-pix_fmt', 'yuv420p'];
-    case 'h264_qsv':
-      return ['-c:v', 'h264_qsv', '-global_quality', String(n + 2), '-pix_fmt', 'nv12'];
-    case 'h264_videotoolbox':
-      return ['-c:v', 'h264_videotoolbox', '-b:v', { high: '16M', balanced: '8M', small: '4M' }[quality] || '8M', '-pix_fmt', 'yuv420p'];
-    default:
-      return ['-c:v', 'libx264', '-preset', 'medium', '-crf', String(n), '-pix_fmt', 'yuv420p'];
-  }
-}
-
 // Does this file have a sound track? (Asking for [n:a] on a file without one makes ffmpeg fail.)
 const audioCache = new Map();
 async function hasAudio(file) {
@@ -142,65 +114,13 @@ async function hasAudio(file) {
   return yes;
 }
 
-// atempo only accepts 0.5–2.0, so bigger speed changes are chained.
-function atempo(speed) {
-  const out = [];
-  let s = speed;
-  while (s > 2) { out.push('atempo=2'); s /= 2; }
-  while (s < 0.5) { out.push('atempo=0.5'); s /= 0.5; }
-  if (Math.abs(s - 1) > 1e-3) out.push('atempo=' + s.toFixed(4));
-  return out;
-}
-
-// Turns the editor's audio plan into ffmpeg inputs and a filter graph.
-async function buildAudio(segs, duration) {
-  const inputs = [];
-  const chains = [];
-  for (const seg of segs) {
-    if (!seg.path || !fs.existsSync(seg.path) || !(await hasAudio(seg.path))) continue;
-    const idx = inputs.length / 2 + 1; // input 0 is the video pipe; each input adds two args
-    inputs.push('-i', seg.path);
-    const segDur = (seg.out - seg.in) / seg.speed;
-    const f = [
-      `atrim=start=${seg.in.toFixed(4)}:end=${seg.out.toFixed(4)}`,
-      'asetpts=PTS-STARTPTS',
-      ...atempo(seg.speed),
-      'aformat=sample_rates=48000:channel_layouts=stereo',
-      `volume=${seg.vol.toFixed(3)}`,
-    ];
-    if (seg.fade) {
-      const fd = Math.min(1.5, segDur / 2).toFixed(3);
-      f.push(`afade=t=in:st=0:d=${fd}`, `afade=t=out:st=${(segDur - fd).toFixed(3)}:d=${fd}`);
-    }
-    f.push(`adelay=delays=${Math.round(seg.at * 1000)}:all=1`);
-    chains.push(`[${idx}:a]${f.join(',')}[a${chains.length}]`);
-  }
-  if (!chains.length) return null;
-  const labels = chains.map((_, i) => `[a${i}]`).join('');
-  const mix = chains.length > 1
-    ? `${labels}amix=inputs=${chains.length}:normalize=0:dropout_transition=0,`
-    : `${labels}`;
-  const graph = `${chains.join(';')};${mix}apad,atrim=end=${duration.toFixed(4)}[aout]`;
-  return { inputs, graph };
-}
-
 // ---------- Export jobs -----------------------------------------------------
 const jobs = new Map();
 let nextJob = 1;
 
 async function startJob(o) {
-  const audio = await buildAudio(o.audio || [], o.duration);
-  const args = [
-    '-y', '-hide_banner', '-loglevel', 'error',
-    // input 0: raw frames from the editor
-    '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${o.width}x${o.height}`, '-r', String(o.fps), '-i', '-',
-    ...(audio ? audio.inputs : []),
-    ...(audio ? ['-filter_complex', audio.graph, '-map', '0:v', '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k'] : ['-map', '0:v']),
-    ...encoderArgs(o.encoder, o.quality),
-    '-r', String(o.fps), '-t', o.duration.toFixed(4),
-    '-movflags', '+faststart',
-    o.out,
-  ];
+  const audio = await buildAudio(o.audio || [], o.duration, hasAudio, (p) => fs.existsSync(p));
+  const args = exportArgs(o, audio);
   const proc = spawn(FF, args, { windowsHide: true });
   const job = { proc, out: o.out, err: '' };
   job.done = new Promise((resolve) => {
