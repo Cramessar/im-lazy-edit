@@ -40,6 +40,7 @@ header select{background:var(--pn2);border:1px solid var(--ln);border-radius:10p
   </div>
   <label>Size <select id="aspect"><option value="9:16">9:16 vertical</option><option value="16:9">16:9 wide</option><option value="1:1">1:1 square</option></select></label>
   <span id="saved" class="mu"></span>
+  <button id="aiset" title="Set up AI: API keys or local models">AI setup</button>
   <button id="newp" title="Start a new project">New</button>
   <button id="lazyTop">Edit it for me</button>
   <button id="exp" class="pri">Export</button>
@@ -90,6 +91,18 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
   #ltitle{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px}
   #lazygo{width:100%;margin-top:14px;min-height:48px;font-size:16px}
   #remix{width:100%;margin-top:6px}
+  .tabs button{padding:6px 2px;font-size:13.5px}
+  .aist{display:flex;align-items:center;gap:8px;font-size:13px;background:var(--pn2);border-radius:10px;padding:6px 6px 6px 10px;margin:8px 0}
+  .aist i{width:9px;height:9px;border-radius:50%;background:var(--mu);flex:none}
+  .aist i.ok{background:#22b866}
+  .aist span{flex:1}
+  .aist button{min-height:32px;padding:2px 10px;font-size:13px}
+  #aiin{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px;margin-top:10px;resize:vertical}
+  #aiq button{font-size:12.5px;text-transform:none}
+  .aic{margin-top:12px;background:var(--pn2);border-radius:12px;padding:10px 12px;font-size:14px}
+  .aic p{margin:0 0 6px}
+  .aic ul{margin:0 0 8px;padding-left:18px;font-size:13px;color:var(--mu)}
+  .aic.err{background:light-dark(#ffe9e4,#3a1d17)}
   .styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .styles button{flex-direction:column;align-items:stretch;text-align:left;gap:2px;padding:8px 10px;min-height:70px;justify-content:flex-start}
   .styles b{font-size:15px}
@@ -103,7 +116,7 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
   #ltbody select{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:6px;font-size:16px}
   </style>
   <div class="tabs">
-    <button data-tab="media" class="on">Media</button><button data-tab="text">Text</button><button data-tab="stk">Stickers</button><button data-tab="lazy">Lazy</button>
+    <button data-tab="media" class="on">Media</button><button data-tab="text">Text</button><button data-tab="stk">Stickers</button><button data-tab="lazy">Lazy</button><button data-tab="ai">AI</button>
   </div>
   <section data-pane="media">
     <label class="btn pri imp">Import video, photos, music<input type="file" id="file" multiple accept="video/*,image/*,audio/*" hidden></label>
@@ -133,6 +146,16 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
     <button class="pri" id="lazygo">Make the edit</button>
     <button id="remix" hidden>Remix: same style, new cuts</button>
     <p class="mu" id="lstat"></p>
+  </section>
+  <section data-pane="ai" hidden>
+    <h3 style="margin:0">Ask AI</h3>
+    <div class="aist" id="aistat"></div>
+    <p class="mu" style="margin:0">Say what you want. The AI picks one of the Lazy mode styles, tunes it, and changes clips, text and music for you. Undo reverts it.</p>
+    <textarea id="aiin" rows="3" placeholder="e.g. hype edit of my gym clips, 20 seconds, title LEG DAY"></textarea>
+    <div class="row" style="margin-top:8px"><button class="pri" id="aigo">Ask AI</button><button id="aistop" hidden>Stop</button></div>
+    <h4>Try</h4>
+    <div class="chips" id="aiq"></div>
+    <div id="aiout" aria-live="polite"></div>
   </section>
 </aside>
 
@@ -264,6 +287,18 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
 .prog{height:10px;background:var(--pn2);border-radius:6px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--ac)}
 #mout{width:100%;max-height:45vh;border-radius:10px;background:#000}
+#aimodal{position:fixed;inset:0;background:rgb(0 0 0/.65);display:grid;place-items:center;z-index:16;padding:16px}
+#aibox{width:min(520px,100%);max-height:92vh;overflow:auto}
+#aibox p{margin:0}
+.provs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.provs button{flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:8px 10px}
+.provs small{font-size:12px;color:var(--mu)}
+.provs button.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+#aibox input{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px;width:100%}
+.mrow{display:flex;gap:6px}.mrow button{flex:none}
+.okmsg{color:light-dark(#127a42,#4fd68a);font-size:13px}.errmsg{color:light-dark(#c2361a,#ff8a6e);font-size:13px}
+#aibox code{font:13px "Space Mono",monospace;background:var(--pn2);padding:1px 4px;border-radius:4px}
+#aibox a{color:var(--ac)}
 .fld{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;font-size:14px;margin-bottom:8px}
 .fld select{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px;width:100%}
 #dset[hidden],.prog[hidden]{display:none}
@@ -285,6 +320,7 @@ body.drop::after{content:"Drop to import";position:fixed;inset:10px;border:3px d
   <video id="mout" controls playsinline hidden></video>
   <div class="row" style="margin:0"><button id="msave" class="pri" hidden>Save video</button><button id="dshow" class="pri" hidden>Show in folder</button><button id="mclose">Cancel</button></div>
 </div></div>
+<div id="aimodal" hidden><div class="box" id="aibox"></div></div>
 <div id="toast" role="status"></div>
 <div id="pool"></div>
 <div id="pop" hidden></div>
@@ -794,7 +830,7 @@ async function getBeats(m){
 
 /* ---------- Building the edit ---------- */
 function mkText(spec,extra){return Object.assign({id:uid(),text:'',font:'Outfit',size:48,color:'#ffffff',stroke:false,bg:false,glow:false,anim:'none',x:.5,y:.45,start:0,dur:3,sticker:false},spec,extra)}
-async function autoEdit(remix){
+async function autoEdit(remix,opts){
   let vis=S.media.filter(m=>m.kind!=='audio'&&!m.card);
   if(vis.some(m=>!m.sample))vis=vis.filter(m=>!m.sample); // once you've imported clips, the samples stay out
   if(!vis.length)return toast('Import some clips or photos first');
@@ -850,7 +886,8 @@ async function autoEdit(remix){
     const title=$('#ltitle').value.trim()||'my lazy day',T=St.title;
     if(St.lower)texts.push(mkText(T,{text:title,y:.8,start:.3,dur:Math.min(4,end)}));
     else texts.push(mkText(T,{text:St.upper?title.toUpperCase():title,start:0,dur:Math.min(beats?beats.period*4:2.6,end)}));
-    if(St.outro&&end>4)texts.push(mkText(T,{text:St.outro,start:end-1.8,dur:1.8,y:.5}));
+    const outro=opts&&opts.outro!==undefined?opts.outro:St.outro;
+    if(outro&&end>4)texts.push(mkText(T,{text:outro,start:end-1.8,dur:1.8,y:.5}));
     if(St.captions&&end>8)texts.push(mkText({font:'Outfit',size:34,bg:true,anim:'fade'},{text:'type captions here',y:.88,start:4.5,dur:Math.min(4,end-4.5)}));
   }
   S.texts=texts;
@@ -861,6 +898,7 @@ async function autoEdit(remix){
   $('#remix').hidden=false;
   $('#lstat').textContent=`${St.name}: ${clips.length} cuts, ${fmt(end)} long`+(beats?`, cut to ${Math.round(beats.bpm)} BPM.`:'.')+(song?'':' Import a song to add music.');
   toast(`${St.name} edit ready. Press play.`);
+  return true;
 }
 
 /* ---------- Lazy mode panel ---------- */
@@ -1259,6 +1297,231 @@ async function initStore(){
   }catch(e){db=null}
   ready=true;saveAll();
 }
+
+/* =====================================================================
+   7. AI ASSISTANT
+   The AI never touches the timeline directly. It answers with a small JSON
+   "edit plan" (pick a style, tune it, then a list of ops). The app checks
+   every value and applies only what it understands. Our STYLES list is the
+   AI's playbook: the prompt describes each recipe so the model picks and
+   tunes them instead of inventing settings.
+   Desktop: Claude / ChatGPT / Gemini with your key, Ollama, or any
+   OpenAI-compatible server. Web: Claude through your Claude account.
+   ===================================================================== */
+let AIC=null,sampleFn=null,aiRun=0,aiCtl=null;
+const num=(v,a,b,d)=>{v=Number(v);return Number.isFinite(v)?clamp(v,a,b):d};
+
+function aiReady(){
+  if(DESK){const p=AIC&&AIC.providers[AIC.provider];return !!(p&&p.model&&(!p.needsKey||p.hasKey))}
+  return !!sampleFn;
+}
+function aiLabel(){
+  if(DESK){const p=AIC&&AIC.providers[AIC.provider];return p?`${p.label} · ${p.model||'no model'}`:'Not set up'}
+  return sampleFn?'Claude (through your Claude account)':'Not available in this view';
+}
+function renderAIStatus(){
+  const el=$('#aistat');if(!el)return;
+  el.innerHTML=`<i class="${aiReady()?'ok':''}"></i><span></span><button id="aichg">${aiReady()?'Change':'Set up'}</button>`;
+  el.querySelector('span').textContent=aiLabel();
+}
+async function refreshAIConfig(){if(DESK){try{AIC=await DESK.ai.getConfig()}catch(e){AIC=null}}renderAIStatus()}
+if(DESK)refreshAIConfig();
+else(async()=>{try{if(window.claude&&window.claude.use)sampleFn=await window.claude.use('sample')}catch(e){sampleFn=null}renderAIStatus()})();
+
+/* ---------- What the AI is told ---------- */
+function aiSystem(){
+  const styles=Object.entries(STYLES).map(([k,s])=>`- "${k}" (${s.name}): ${s.desc}. `+
+    (s.beat?`Cuts on the song's beat, ${Array.isArray(s.beats)?s.beats.join(' or '):s.beats} beats per cut`:`About ${s.len}s per cut`)+
+    `; camera shake ${s.shake}; effects ${s.fxl}${s.fx.length?' ('+[...new Set(s.fx)].join(', ')+')':''}${s.fxAll?', '+s.fxAll+' on every cut':''}`+
+    `; transitions ${[...new Set(s.trans)].join('/')}; filter ${s.filter}; music ${Math.round(s.music*100)}%, clip sound ${Math.round(s.clip*100)}%`+
+    `${s.keepAll?'; keeps whole takes in order':''}${s.speeds.some(v=>v!==1)?'; speeds '+s.speeds.join('/'):''}.`).join('\n');
+  return `You are the AI editor inside "im lazy edit for me", a short-video editor. You plan edits and change the timeline.
+You cannot see or hear the footage. You only get a project summary: file names, lengths, brightness (0 dark to 1 bright), colourfulness (0 grey to 1 vivid) and the song tempo.
+
+STYLES (recipes the app builds automatically; this is your playbook):
+${styles}
+
+ALLOWED VALUES
+filters: ${Object.keys(FILTERS).join(', ')}
+effects: ${FX.join(', ')} (punch = zoom hit at the cut; pulse and flicker hit on the beat)
+transitions (into a clip): ${TRANS.join(', ')}
+text styles: ${Object.keys(PRESETS).join(', ')}
+per clip: speed 0.25-4, shake 0-1, volume 0-2, brightness 0.3-2, contrast 0.3-2, saturation 0-3, zoom 1-3
+
+ANSWER FORMAT: one JSON object and nothing else.
+Fields:
+- "reply": one or two friendly sentences for the user: what you did and why.
+- "rebuild": true to build a new edit from a style, false to change the current timeline.
+- "style": a style key from the list (required when rebuild is true).
+- "settings": {"pace": 0.5-2, "music": 0-1, "clipSound": 0-1, "shake": "off"|"subtle"|"strong", "effects": "off"|"some"|"lots", "beat": true|false, "length": 15|30|60|0 (0 = any), "order": "import"|"shuffle"}. Only include what you want to change from the style's defaults.
+- "title": short title text. "outro": short ending text, or "" for none.
+- "ops": a list of changes applied after any rebuild. Clips and texts are numbered from 1 as in the summary. After a rebuild the new clip numbers are unknown, so use "all".
+  {"op":"clip","clip":3 or "all","set":{"filter":"…","fx":"…","transition":"…","speed":1,"shake":0.3,"volume":1,"brightness":1,"contrast":1,"saturation":1,"zoom":1}}
+  {"op":"delete_clip","clip":2}
+  {"op":"move_clip","clip":4,"to":1}
+  {"op":"add_text","text":"…","start":0,"duration":3,"style":"sub","y":0.8}
+  {"op":"edit_text","text_id":1,"text":"…","start":0,"duration":3}
+  {"op":"delete_text","text_id":1}
+  {"op":"music","volume":0.8,"fade":true}
+
+Example: {"reply":"Went with Hype at a quicker pace and strong shake for your gym clips.","rebuild":true,"style":"hype","settings":{"pace":1.3,"shake":"strong","length":30},"title":"LEG DAY","outro":"see you tomorrow","ops":[]}
+
+RULES
+- Pick the style whose recipe best fits the request and the footage. Tune it with settings and ops; don't invent new values.
+- With no timeline yet, or when asked for a new edit, set "rebuild": true. For small changes, set "rebuild": false and use ops.
+- Keep text short (under 8 words) and in the user's language.
+- If asked for something the app can't do (captions from speech, removing backgrounds, changing what's in the footage), say so in "reply" and do what you can.`;
+}
+function projectSummary(){
+  layout();
+  const r=v=>Math.round(v*100)/100;
+  let media=S.media.filter(m=>!m.sample);if(!media.length)media=S.media;
+  return {
+    aspect:$('#aspect').value,length_seconds:r(duration()),song_tempo_bpm:S.beat?Math.round(S.beat.bpm):null,lazy_mode_style:L.style,
+    media:media.map(m=>({name:m.name,kind:m.card?'blank card':m.kind,seconds:m.kind==='image'?null:r(m.dur),brightness:m.lum!=null?r(m.lum):undefined,colourfulness:m.sat!=null?r(m.sat):undefined})),
+    clips:S.clips.map((c,i)=>{const m=mediaById(c.mid);return {clip:i+1,source:m?m.name:'?',start:r(c._s),seconds:r(len(c)),filter:c.filter,fx:c.fx,transition:c.trans,speed:c.speed,shake:r(c.shake||0),volume:r(c.vol)}}),
+    texts:S.texts.map((x,i)=>({text_id:i+1,text:x.text,start:r(x.start),seconds:r(x.dur)})),
+    music:S.music.map(a=>({song:(mediaById(a.mid)||{}).name,start:r(a.start),seconds:r(a.dur),volume:r(a.vol)}))
+  };
+}
+function parsePlan(t){
+  t=String(t||'').trim();const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)t=f[1];
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a<0||b<a)throw new Error("The AI didn't answer with an edit plan. Try again, or try another model.");
+  try{return JSON.parse(t.slice(a,b+1))}catch(e){throw new Error("The AI's plan wasn't valid JSON. Try again, or try another model.")}
+}
+
+/* ---------- Applying a plan (every value is checked) ---------- */
+async function applyPlan(p){
+  const log=[];let rebuilt=false;
+  if(p&&p.rebuild&&STYLES[p.style]){
+    applyStyle(p.style);const s=p.settings||{};
+    if(s.pace!=null)L.pace=num(s.pace,.5,2,1);
+    if(s.music!=null)L.music=num(s.music,0,1,L.music);
+    if(s.clipSound!=null)L.clip=num(s.clipSound,0,1,L.clip);
+    if(SHAKE[s.shake]!=null)L.shake=s.shake;
+    if(FXP[s.effects]!=null)L.fxl=s.effects;
+    if(typeof s.beat==='boolean')L.beat=s.beat;
+    if([15,30,60,0].includes(Number(s.length)))L.max=Number(s.length);
+    if(s.order==='import'||s.order==='shuffle')L.order=s.order;
+    if(typeof p.title==='string'&&p.title.trim())$('#ltitle').value=p.title.trim().slice(0,60);
+    renderStyles();renderTune();
+    if(await autoEdit(false,{outro:typeof p.outro==='string'?p.outro.trim().slice(0,40):undefined})){rebuilt=true;log.push(`Built ${/^[AEIOU]/.test(STYLES[p.style].name)?'an':'a'} ${STYLES[p.style].name} edit`)}
+  }
+  const ops=p&&Array.isArray(p.ops)?p.ops.slice(0,80):[];
+  if(ops.length){if(!rebuilt)commit();applyOps(ops,log);refresh()}
+  return log;
+}
+function applyOps(ops,log){
+  layout();
+  const C0=[...S.clips],T0=[...S.texts],delC=new Set(),delT=new Set();
+  const clipN=n=>C0[Math.round(Number(n))-1],textN=n=>T0[Math.round(Number(n))-1];
+  const MAP={filter:['filter',v=>FILTERS[v]!=null?v:null],fx:['fx',v=>FX.includes(v)?v:null],transition:['trans',v=>TRANS.includes(v)?v:null],
+    speed:['speed',v=>num(v,.25,4,null)],shake:['shake',v=>num(v,0,1,null)],volume:['vol',v=>num(v,0,2,null)],brightness:['br',v=>num(v,.3,2,null)],
+    contrast:['co',v=>num(v,.3,2,null)],saturation:['sa',v=>num(v,0,3,null)],zoom:['zoom',v=>num(v,1,3,null)]};
+  for(const o of ops){
+    if(!o||typeof o!=='object')continue;
+    if(o.op==='clip'){
+      const tg=o.clip==='all'?S.clips:[clipN(o.clip)].filter(Boolean),done=[];
+      for(const [k,v] of Object.entries(o.set||{})){const m=MAP[k];if(!m)continue;const val=m[1](v);if(val==null)continue;tg.forEach(c=>{c[m[0]]=val});done.push(k)}
+      if(tg.length&&done.length)log.push(`${o.clip==='all'?'Every clip':'Clip '+o.clip}: ${done.join(', ')}`);
+    }else if(o.op==='delete_clip'){const c=clipN(o.clip);if(c){delC.add(c);log.push(`Removed clip ${o.clip}`)}}
+    else if(o.op==='move_clip'){const c=clipN(o.clip);if(c){S.clips.splice(S.clips.indexOf(c),1);const to=clamp(Math.round(num(o.to,1,999,1))-1,0,S.clips.length);S.clips.splice(to,0,c);log.push(`Moved clip ${o.clip} to spot ${to+1}`)}}
+    else if(o.op==='add_text'&&typeof o.text==='string'&&o.text.trim()){
+      const pr=PRESETS[o.style]||PRESETS.sub,tx=o.text.trim().slice(0,120);
+      S.texts.push(mkText(pr,{text:tx,start:num(o.start,0,3600,0),dur:num(o.duration,.3,60,3),y:num(o.y,0,1,pr.y??.5)}));log.push(`Added text "${tx.slice(0,40)}"`);
+    }else if(o.op==='edit_text'){const x=textN(o.text_id);if(x){if(typeof o.text==='string'&&o.text.trim())x.text=o.text.trim().slice(0,120);if(o.start!=null)x.start=num(o.start,0,3600,x.start);if(o.duration!=null)x.dur=num(o.duration,.3,60,x.dur);log.push(`Edited text ${o.text_id}`)}}
+    else if(o.op==='delete_text'){const x=textN(o.text_id);if(x){delT.add(x);log.push(`Removed text ${o.text_id}`)}}
+    else if(o.op==='music'&&S.music.length){S.music.forEach(a=>{if(o.volume!=null)a.vol=num(o.volume,0,1.5,a.vol);if(typeof o.fade==='boolean')a.fade=o.fade});log.push('Changed the music')}
+  }
+  S.clips=S.clips.filter(c=>!delC.has(c));S.texts=S.texts.filter(x=>!delT.has(x));
+  if(S.sel&&!selObj())S.sel=null;
+}
+
+/* ---------- Asking ---------- */
+async function aiAsk(system,user){
+  if(DESK)return DESK.ai.chat({system,user});
+  if(sampleFn){aiCtl=new AbortController();const r=await sampleFn(system+'\n\n'+user,{signal:aiCtl.signal,cache:false});return r.text}
+  throw new Error('AI is not available here.');
+}
+const SAMPLE_ERR={not_granted:'You chose not to let this page use Claude. Reload the page to be asked again.',rate_limited:"You've hit a usage limit. Try again in a bit.",session_expired:'Sign in to Claude again, then retry.',sampling_disabled:"Claude isn't available for this account.",refused:"Claude declined that request. Try rewording it."};
+async function aiSend(text){
+  text=String(text||'').trim();if(!text)return;
+  if(!aiReady()){openAISetup();return toast('Set up an AI provider first')}
+  const my=++aiRun,out=$('#aiout');
+  $('#aigo').disabled=true;$('#aistop').hidden=false;
+  out.innerHTML='<div class="aic"><p class="mu" style="margin:0">Thinking…</p></div>';
+  try{
+    const raw=await aiAsk(aiSystem(),'PROJECT SUMMARY:\n'+JSON.stringify(projectSummary())+'\n\nUSER REQUEST:\n'+text);
+    if(my!==aiRun)return;
+    const plan=parsePlan(raw),log=await applyPlan(plan);
+    if(my!==aiRun)return;
+    const card=document.createElement('div');card.className='aic';
+    const p=document.createElement('p');p.textContent=typeof plan.reply==='string'&&plan.reply.trim()?plan.reply.trim():'Done.';card.append(p);
+    if(log.length){const ul=document.createElement('ul');log.forEach(l=>{const li=document.createElement('li');li.textContent=l;ul.append(li)});card.append(ul);
+      const u=document.createElement('button');u.textContent='Undo these changes';u.onclick=()=>{undo();u.disabled=true;u.textContent='Undone'};card.append(u)}
+    else{const n=document.createElement('p');n.className='mu';n.textContent='No changes were made.';card.append(n)}
+    out.replaceChildren(card);
+  }catch(e){
+    if(my!==aiRun)return;
+    const msg=(e&&e.code&&SAMPLE_ERR[e.code])||String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
+    const card=document.createElement('div');card.className='aic err';card.textContent=msg;out.replaceChildren(card);
+  }finally{if(my===aiRun){$('#aigo').disabled=false;$('#aistop').hidden=true}}
+}
+const QUICK=['Plan an edit for my clips','Pick the best style for my footage','Make it more dramatic','Shorter and punchier','Calmer, less shake','Add a title and an ending'];
+$('#aiq').innerHTML=QUICK.map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('');
+$('#aiq').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){$('#aiin').value=b.dataset.q;aiSend(b.dataset.q)}});
+$('#aigo').addEventListener('click',()=>aiSend($('#aiin').value));
+$('#aiin').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend($('#aiin').value)}});
+$('#aistop').addEventListener('click',()=>{aiRun++;if(aiCtl)aiCtl.abort();$('#aigo').disabled=false;$('#aistop').hidden=true;$('#aiout').replaceChildren()});
+$('#aistat').addEventListener('click',e=>{if(e.target.closest('#aichg'))openAISetup()});
+$('#aiset').addEventListener('click',openAISetup);
+
+/* ---------- Setup window ---------- */
+let setP=null;
+function openAISetup(){
+  const box=$('#aibox');$('#aimodal').hidden=false;
+  if(!DESK){
+    box.innerHTML=`<h3>AI setup</h3>
+      <p>In the web version, the AI is <b>Claude, through your Claude account</b>. There's no key to enter, and Claude asks your permission the first time.</p>
+      <p class="mu">API keys for Claude, ChatGPT or Gemini, and free local models through Ollama, work in the <b>desktop app</b>. A web page isn't allowed to contact other servers.</p>
+      <p class="aist"><i class="${sampleFn?'ok':''}"></i><span>${sampleFn?'Claude is available here':'AI is not available in this view'}</span></p>
+      <div class="row"><button class="pri" data-ai="close">Done</button></div>`;
+    return;
+  }
+  setP=AIC?AIC.provider:'anthropic';renderSetup();
+}
+function renderSetup(msg,ok){
+  const box=$('#aibox'),P=AIC.providers,p=P[setP];
+  box.innerHTML=`<h3>AI setup</h3>
+    <div class="provs">${Object.entries(P).map(([id,x])=>`<button data-prov="${id}" class="${id===setP?'on':''}"><b>${esc(x.label)}</b><small>${x.needsKey?(x.hasKey?'key saved ••••'+esc(x.keyHint):'needs an API key'):(id==='ollama'?'runs on your PC':'LM Studio, OpenRouter, vLLM…')}</small></button>`).join('')}</div>
+    ${p.needsKey||setP==='compat'?`<label class="fld">API key <input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="${p.hasKey?'Saved ••••'+esc(p.keyHint)+' (type to replace)':(setP==='compat'?'Optional':'Paste your key')}"></label>`:''}
+    ${p.base!=null?`<label class="fld">Server <input id="aibase" value="${esc(p.base)}" spellcheck="false"></label>`:''}
+    <label class="fld">Model <span class="mrow"><input id="aimodel" list="ailist" value="${esc(p.model)}" spellcheck="false"><button data-ai="models">Load list</button></span></label>
+    <datalist id="ailist"></datalist>
+    <p class="mu" id="aimsg"></p>
+    ${p.keyUrl?`<p class="mu">Get a key: <a href="${p.keyUrl}" target="_blank" rel="noopener">${p.keyUrl.replace('https://','')}</a>. Usage is billed by the provider.</p>`:''}
+    ${setP==='ollama'?'<p class="mu">Install Ollama from <a href="https://ollama.com" target="_blank" rel="noopener">ollama.com</a>, then run <code>ollama pull llama3.1</code> (or another model). Models that are good at JSON, like Llama 3.1 or Qwen, work best. Everything stays on your PC.</p>':''}
+    <p class="mu">${AIC.encrypted?'Keys are encrypted with your system keychain and only sent to the provider you pick.':"This system can't encrypt keys, so a key you enter is kept only until the app closes."}</p>
+    <div class="row">${p.hasKey?'<button data-ai="forget">Remove key</button>':''}<button data-ai="test">Test</button><button class="pri" data-ai="save">Save and use</button><button data-ai="close">Close</button></div>`;
+  if(msg){const m=$('#aimsg');m.textContent=msg;m.className=ok?'okmsg':'errmsg'}
+}
+const formVals=()=>({provider:setP,key:$('#aikey')?$('#aikey').value.trim():'',model:$('#aimodel').value.trim(),base:$('#aibase')?$('#aibase').value.trim():undefined});
+$('#aibox').addEventListener('click',async e=>{
+  const pv=e.target.closest('[data-prov]'),b=e.target.closest('[data-ai]');
+  if(pv){setP=pv.dataset.prov;renderSetup();return}
+  if(!b)return;const a=b.dataset.ai;
+  if(a==='close'){$('#aimodal').hidden=true;return}
+  if(!DESK)return;
+  const v=formVals(),msg=$('#aimsg');
+  try{
+    if(a==='models'){msg.className='mu';msg.textContent='Loading models…';const list=await DESK.ai.models(v);
+      $('#ailist').innerHTML=list.map(m=>`<option value="${esc(m)}">`).join('');msg.className='okmsg';msg.textContent=list.length?`${list.length} models found. Click the Model box to pick one.`:'No models found.'}
+    else if(a==='test'){msg.className='mu';msg.textContent='Testing…';const r=await DESK.ai.test(v);msg.className='okmsg';msg.textContent=`It works. The model answered in ${(r.ms/1000).toFixed(1)}s.`}
+    else if(a==='save'){AIC=await DESK.ai.setConfig({provider:v.provider,model:v.model,base:v.base,key:v.key||undefined});renderAIStatus();$('#aimodal').hidden=true;toast('AI set up: '+aiLabel())}
+    else if(a==='forget'){AIC=await DESK.ai.setConfig({provider:setP,clearKey:true});renderAIStatus();renderSetup('Key removed.',true)}
+  }catch(err){msg.className='errmsg';msg.textContent=String(err&&err.message||err).replace(/^Error invoking remote method '[^']+': (Error: )?/,'')}
+});
 
 /* ---------- Start-up: sample cards so the editor opens mid-use ---------- */
 function sampleCanvas(i){

@@ -14,4 +14,12 @@ contextBridge.exposeInMainWorld('lazyDesktop', {
   finish: (id) => ipcRenderer.invoke('export:finish', id),
   cancel: (id) => ipcRenderer.invoke('export:cancel', id),
   reveal: (file) => ipcRenderer.invoke('shell:reveal', file),
+  // AI: the page can use the AI and change settings, but can never read a saved key
+  ai: {
+    getConfig: () => ipcRenderer.invoke('ai:getConfig'),
+    setConfig: (o) => ipcRenderer.invoke('ai:setConfig', o),
+    models: (o) => ipcRenderer.invoke('ai:models', o),
+    test: (o) => ipcRenderer.invoke('ai:test', o),
+    chat: (o) => ipcRenderer.invoke('ai:chat', o),
+  },
 });

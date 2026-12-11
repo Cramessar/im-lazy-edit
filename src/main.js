@@ -16,6 +16,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
+require('./ai'); // AI providers: API keys, Ollama, OpenAI-compatible servers
 
 // ---------- Where is ffmpeg? ------------------------------------------------
 // 1. FFMPEG_PATH env var, if you want to use your own build

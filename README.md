@@ -4,6 +4,18 @@ A short-video editor for your desktop. Cut, trim and split clips on a timeline, 
 
 **Lazy mode styles:** Hype, Action, Dance, Intrigue, Podcast, Vlog, Chill, Cinematic. Each one sets the pace, camera shake, effects, transitions, colour and the music/voice balance. The fast styles find your song's tempo and cut on the beat. To change a style, edit its numbers in the `STYLES` list in `app/index.html`.
 
+**AI assistant (AI tab and the AI setup button):** describe the video you want, and the AI picks a Lazy mode style, tunes it, and changes clips, text and music. Works with:
+
+| Provider | What you need |
+|---|---|
+| Claude (Anthropic) | API key from platform.claude.com |
+| ChatGPT (OpenAI) | API key from platform.openai.com |
+| Gemini (Google) | API key from aistudio.google.com |
+| Ollama (local, free) | Ollama installed and a model pulled, e.g. `ollama pull llama3.1` |
+| OpenAI-compatible | LM Studio, OpenRouter, vLLM, etc.: a server address and an optional key |
+
+Keys are encrypted with your system keychain (`src/ai.js`) and never handed to the editor page. The AI only sees a summary (file names, lengths, brightness, tempo), not your footage. It answers with a JSON edit plan that the app checks value by value before applying, and Undo reverts it. To change how the AI is briefed, edit `aiSystem()` in `app/index.html`.
+
 The desktop app exports with **ffmpeg** on your **graphics card** (NVIDIA, AMD or Intel) when it can, and on your **CPU** when it can't.
 
 ## Run it on your PC
@@ -59,12 +71,13 @@ If a GPU you own isn't listed, update its graphics driver. To use your own ffmpe
 ```
 app/index.html     the editor: same code as the web version (works in a browser too)
 src/main.js        desktop side: window, save dialogs, GPU detection, ffmpeg export
+src/ai.js          AI providers: API calls, model lists, encrypted key storage
 src/preload.js     the small, safe bridge between the editor and the desktop side
 build/icon.png     app icon
 .github/workflows  builds installers on GitHub
 ```
 
-Inside `app/index.html` the script is split into numbered parts: 1 state, 2 render, 3 sync, 4 browser export, 5 ideas, snapping and autosave, 6 desktop export.
+Inside `app/index.html` the script is split into numbered parts: 1 state, 2 render, 3 sync, 4 browser export, 5 ideas, snapping and autosave, 6 desktop export, 7 AI assistant.
 
 ## Known limits
 
