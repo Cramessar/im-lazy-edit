@@ -89,6 +89,18 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
   .sgrid button{font-size:28px;aspect-ratio:1;padding:0}
   #ltitle{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px}
   #lazygo{width:100%;margin-top:14px;min-height:48px;font-size:16px}
+  #remix{width:100%;margin-top:6px}
+  .styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .styles button{flex-direction:column;align-items:stretch;text-align:left;gap:2px;padding:8px 10px;min-height:70px;justify-content:flex-start}
+  .styles b{font-size:15px}
+  .styles small{font-size:12px;color:var(--mu);line-height:1.3}
+  .styles button.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac);background:light-dark(#fff0eb,#2e1e1a)}
+  .rh{display:flex;gap:2px;height:6px;margin-top:auto;padding-top:6px;box-sizing:content-box}
+  .rh span{flex:1;background:var(--ac);border-radius:2px;opacity:.75}
+  #ltune{margin-top:10px;border:1px solid var(--ln);border-radius:10px;padding:8px 10px}
+  #ltune summary{cursor:pointer;font-weight:600;font-size:14px;min-height:30px;line-height:30px}
+  #ltune summary .mu{font-weight:400}
+  #ltbody select{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:6px;font-size:16px}
   </style>
   <div class="tabs">
     <button data-tab="media" class="on">Media</button><button data-tab="text">Text</button><button data-tab="stk">Stickers</button><button data-tab="lazy">Lazy</button>
@@ -113,12 +125,14 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
   </section>
   <section data-pane="lazy" hidden>
     <h3 style="margin:0">Edit it for me</h3>
-    <p class="mu">This cuts everything in Media into short snippets and adds transitions, a filter, a title and your first music track. It replaces the timeline, and Undo brings the old one back.</p>
-    <h4>Vibe</h4>
-    <div class="chips" id="vibes"><button data-vibe="chill">Chill</button><button data-vibe="hype" class="on">Hype</button><button data-vibe="cinematic">Cinematic</button></div>
+    <p class="mu">Pick a style. It sets the pace, camera shake, effects and sound levels. Undo brings your old timeline back.</p>
+    <div class="styles" id="styles"></div>
+    <details id="ltune"><summary>Fine-tune <span id="lsum" class="mu"></span></summary><div id="ltbody"></div></details>
     <h4>Title</h4>
     <input id="ltitle" value="my lazy day" maxlength="60" aria-label="Video title">
     <button class="pri" id="lazygo">Make the edit</button>
+    <button id="remix" hidden>Remix: same style, new cuts</button>
+    <p class="mu" id="lstat"></p>
   </section>
 </aside>
 
@@ -294,14 +308,17 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return m+':'+(t%60).toFixed(1).padStart(4,'0')};
 const ease=p=>1-Math.pow(1-p,3);
+// Where we are between two beats (0 = on the beat). Uses the song's tempo once Lazy mode finds it, else 120 BPM.
+function beatPhase(t){const b=S.beat||{bpm:120,off:0};const x=((t-b.off)*b.bpm/60)%1;return x<0?x+1:x}
+function seedOf(id){let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))%1000;return h/100}
 const backOut=p=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(p-1,3)+c1*Math.pow(p-1,2)};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ---------- Look-up tables: add your own filters/effects here ---------- */
 const SIZES={'9:16':[720,1280],'16:9':[1280,720],'1:1':[1080,1080]};
 const FILTERS={none:'',vivid:'saturate(1.6) contrast(1.1)',warm:'sepia(.35) saturate(1.3) hue-rotate(-10deg)',cool:'saturate(1.1) hue-rotate(18deg) brightness(1.05)',mono:'grayscale(1) contrast(1.2)',film:'sepia(.25) contrast(1.15) brightness(.95) saturate(.85)',dreamy:'brightness(1.12) saturate(1.25) blur(1px)',noir:'grayscale(1) contrast(1.6) brightness(.85)',pop:'saturate(2) contrast(1.25)',faded:'contrast(.8) brightness(1.1) saturate(.7)'};
-const FX=['none','shake','pulse','vignette','vhs','cinema'];
-const TRANS=['none','fade','zoom','slide','spin','flash','blur'];
+const FX=['none','shake','pulse','punch','flicker','vignette','vhs','cinema'];
+const TRANS=['none','fade','zoom','slide','whip','spin','flash','blur'];
 const ANIMS=['none','pop','fade','slide','type','bounce'];
 const SPEEDS=[0.5,1,1.5,2,3];
 const FONTS=['Outfit','Anton','Pacifico','Space Mono','Georgia','Impact'];
@@ -314,14 +331,9 @@ const PRESETS={
   meme:{label:'Meme',text:'WHEN THE EDIT EDITS ITSELF',font:'Anton',size:56,color:'#ffffff',stroke:true,anim:'none',y:.12},
   type:{label:'Typewriter',text:'loading motivation...',font:'Space Mono',size:38,color:'#f5c518',bg:true,anim:'type',y:.7}
 };
-const VIBES={
-  chill:{len:2.6,max:3,trans:['fade','blur'],filter:'warm',fx:['none'],title:{font:'Pacifico',size:60,color:'#ffffff',glow:false,bg:false,stroke:false,anim:'fade'},outro:'that was nice'},
-  hype:{len:1.1,max:6,trans:['zoom','flash','spin','slide'],filter:'pop',fx:['pulse','shake','none'],title:{font:'Anton',size:92,color:'#ffffff',stroke:true,anim:'pop'},outro:'PART 2 SOON'},
-  cinematic:{len:3.2,max:3,trans:['fade'],filter:'film',fx:['cinema'],title:{font:'Georgia',size:54,color:'#ffffff',anim:'fade'},outro:'fin.'}
-};
 
 /* ---------- 1. STATE ---------- */
-const S={media:[],clips:[],texts:[],music:[],t:0,playing:false,sel:null,pps:60,exporting:false,vibe:'hype'};
+const S={media:[],clips:[],texts:[],music:[],t:0,playing:false,sel:null,pps:60,exporting:false};
 let nid=1;const uid=()=>'i'+(nid++);
 let dirty=true; // true = the preview needs a redraw
 const mediaById=id=>S.media.find(m=>m.id===id);
@@ -337,10 +349,10 @@ function clipAt(t){for(const c of S.clips)if(t>=c._s&&t<c._s+len(c))return c;ret
 
 /* ---------- Undo / redo: snapshots of the three arrays as JSON ---------- */
 const H={u:[],r:[]};let lastKey=null;
-const snap=()=>JSON.stringify({c:S.clips,t:S.texts,m:S.music});
+const snap=()=>JSON.stringify({c:S.clips,t:S.texts,m:S.music,b:S.beat||null});
 function commit(){H.u.push(snap());if(H.u.length>100)H.u.shift();H.r=[];lastKey=null}
 function commitOnce(k){if(lastKey!==k){commit();lastKey=k}} // one undo step per slider drag
-function restore(s){const o=JSON.parse(s);S.clips=o.c;S.texts=o.t;S.music=o.m;if(S.sel&&!selObj())S.sel=null;refresh()}
+function restore(s){const o=JSON.parse(s);S.clips=o.c;S.texts=o.t;S.music=o.m;S.beat=o.b||null;if(S.sel&&!selObj())S.sel=null;refresh()}
 function undo(){if(!H.u.length)return toast('Nothing to undo');H.r.push(snap());restore(H.u.pop());lastKey=null}
 function redo(){if(!H.r.length)return;H.u.push(snap());restore(H.r.pop());lastKey=null}
 
@@ -436,30 +448,6 @@ function canJoin(c){const n=S.clips[S.clips.indexOf(c)+1];return n&&n.mid===c.mi
 function join(c){if(!canJoin(c))return;commit();const i=S.clips.indexOf(c);c.out=S.clips[i+1].out;S.clips.splice(i+1,1);refresh()}
 
 /* ---------- Lazy mode: the auto-editor ---------- */
-function autoEdit(){
-  const vis=S.media.filter(m=>m.kind!=='audio');
-  if(!vis.length)return toast('Import some clips or photos first');
-  commit();
-  const V=VIBES[S.vibe],out=[];
-  const mk=(m,a,b,i)=>newClip(m,a,b,{filter:V.filter,fx:pick(V.fx),trans:i?pick(V.trans):'fade'});
-  for(const m of vis){
-    if(m.kind==='image'){out.push(mk(m,0,V.len,out.length));continue}
-    const n=clamp(Math.floor(m.dur/(V.len*2.5)),1,V.max);
-    for(let i=0;i<n;i++){const st=Math.max(0,(m.dur-V.len)*(i+.5)/n);out.push(mk(m,st,Math.min(m.dur,st+V.len),out.length))}
-  }
-  S.clips=out;const end=layout();
-  const title=$('#ltitle').value.trim()||'my lazy day';
-  const T=Object.assign({},V.title);
-  S.texts=[
-    Object.assign({id:uid(),text:S.vibe==='hype'?title.toUpperCase():title,x:.5,y:.45,start:0,dur:Math.min(2.6,end),stroke:false,bg:false,glow:false,sticker:false},T),
-    Object.assign({id:uid(),text:V.outro,x:.5,y:.5,start:Math.max(0,end-1.8),dur:Math.min(1.8,end),stroke:false,bg:false,glow:false,sticker:false},T)
-  ];
-  const song=S.media.find(m=>m.kind==='audio');
-  S.music=song?[{id:uid(),mid:song.id,start:0,in:0,dur:Math.min(song.dur,end),vol:.9,fade:true}]:[];
-  if(song)for(const c of S.clips)c.vol=.25;
-  S.sel=null;S.t=0;refresh();
-  toast(song?'Done. Press play, then fix whatever you hate.':'Done. Import a song and run it again to add music.');
-}
 
 /* ---------- 2. RENDER: draw one frame at time S.t ---------- */
 function wrap(s,max){const out=[];for(const para of String(s).split('\n')){let line='';for(const w of para.split(' ')){const t=line?line+' '+w:w;if(line&&ctx.measureText(t).width>max){out.push(line);line=w}else line=t}out.push(line)}return out}
@@ -478,9 +466,15 @@ function draw(){
       if(c.trans!=='none'&&local<.5){const p=ease(local/.5);
         if(c.trans==='fade')a=p;else if(c.trans==='zoom'){sc=1.35-.35*p;a=Math.min(1,p*2)}
         else if(c.trans==='slide')tx=(1-p)*W;else if(c.trans==='spin'){rot=(1-p)*Math.PI*.6;sc=.5+.5*p}
-        else if(c.trans==='flash')flash=1-p;else if(c.trans==='blur')blur=(1-p)*24}
+        else if(c.trans==='flash')flash=1-p;else if(c.trans==='blur')blur=(1-p)*24;
+        else if(c.trans==='whip'){const q=ease(Math.min(1,local/.25));tx=(1-q)*W*1.1;blur=(1-q)*28}}
       if(c.fx==='shake'){tx+=(Math.random()-.5)*W*.025;ty+=(Math.random()-.5)*Hh*.015}
-      if(c.fx==='pulse')sc*=1+.05*Math.max(0,Math.sin(t*Math.PI*4));
+      const bp=beatPhase(t);
+      if(c.fx==='pulse')sc*=1+.07*Math.pow(1-bp,4);           // kick on every beat
+      if(c.fx==='punch'){const q=Math.max(0,1-local/.3);sc*=1+.16*q*q} // zoom punch at the cut
+      if(c.shake){const s=c.shake,ph=seedOf(c.id);             // smooth handheld wobble, same every playback
+        tx+=W*.02*s*(Math.sin(t*7.3+ph)+.5*Math.sin(t*15.7+ph*2));ty+=Hh*.012*s*(Math.sin(t*6.1+ph*3)+.5*Math.sin(t*12.9+ph));
+        rot+=.015*s*Math.sin(t*5.3+ph);sc*=1+.06*s}
       if(m.kind==='image')sc*=1+.06*local/len(c); // slow zoom on photos
       ctx.save();
       const z=c.zoom||1,odd=(c.rot||0)%2; // clip zoom, rotate (quarter turns) and flip
@@ -490,6 +484,7 @@ function draw(){
       if(m.kind!=='video'||m.el.readyState>=2)ctx.drawImage(m.el,-dw/2,-dh/2,dw,dh);
       ctx.restore();ctx.filter='none';
       if(flash){ctx.fillStyle=`rgba(255,255,255,${flash})`;ctx.fillRect(0,0,W,Hh)}
+      if(c.fx==='flicker'&&bp<.15){ctx.fillStyle=`rgba(255,255,255,${.4*(1-bp/.15)})`;ctx.fillRect(0,0,W,Hh)}
       if(c.fx==='vignette'){const g=ctx.createRadialGradient(W/2,Hh/2,Math.min(W,Hh)*.3,W/2,Hh/2,Math.max(W,Hh)*.7);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.75)');ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh)}
       if(c.fx==='vhs'){ctx.fillStyle='rgba(0,0,0,.2)';for(let y=0;y<Hh;y+=4)ctx.fillRect(0,y,W,2);const by=(t*180)%Hh;ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(0,by,W,Hh*.06);ctx.fillStyle='#fff';ctx.font=`700 ${Math.round(W*.04)}px "Space Mono",monospace`;ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('PLAY ▶  '+fmt(t),W*.05,Hh*.04)}
       if(c.fx==='cinema'){ctx.fillStyle='#000';const b=Hh*.11;ctx.fillRect(0,0,W,b);ctx.fillRect(0,Hh-b,W,b)}
@@ -681,7 +676,7 @@ function renderSide(){
     el.innerHTML=`<h3>Clip</h3><p class="mu" style="margin:0">${esc(m.name)} · ${fmt(len(o))}</p>${ideasBox(ideasFor(o))}
     <h4>Filter</h4><div class="chips flt">${Object.keys(FILTERS).map(f=>`<button data-set="filter" data-v="${f}" class="${o.filter===f?'on':''}"><span style="background-image:url('${m.thumb}');filter:${FILTERS[f]||'none'}"></span>${f}</button>`).join('')}</div>
     <h4>Adjust</h4>${slider('br','Brightness',o.br,.3,2,.05)}${slider('co','Contrast',o.co,.3,2,.05)}${slider('sa','Saturation',o.sa,0,3,.05)}
-    <h4>Effect</h4>${chips('fx',FX,o.fx)}
+    <h4>Effect</h4>${chips('fx',FX,o.fx)}${slider('shake','Camera shake',o.shake||0,0,1,.05)}
     <h4>Transition in</h4>${chips('trans',TRANS,o.trans)}
     <h4>Speed</h4>${chips('speed',SPEEDS,o.speed,true)}
     ${m.kind==='video'?'<h4>Sound</h4>'+slider('vol','Volume',o.vol,0,2,.05):''}
@@ -738,10 +733,177 @@ $('#tpre').innerHTML=Object.entries(PRESETS).map(([k,p])=>`<button class="tp" da
 $('#tpre').addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b)addText(PRESETS[b.dataset.preset])});
 $('#sgrid').innerHTML=STICKERS.map(s=>`<button data-st="${s}" aria-label="Sticker ${s}">${s}</button>`).join('');
 $('#sgrid').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(b)addText({text:b.dataset.st,font:'Outfit',size:130,color:'#ffffff',anim:'bounce',y:.35},{sticker:true,x:.3+Math.random()*.4})});
-function tab(name){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==name)}
+function tab(name){if(name==='lazy')renderTune();document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==name)}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)});
-$('#vibes').addEventListener('click',e=>{const b=e.target.closest('[data-vibe]');if(!b)return;S.vibe=b.dataset.vibe;document.querySelectorAll('[data-vibe]').forEach(x=>x.classList.toggle('on',x===b))});
-$('#lazygo').addEventListener('click',autoEdit);
+/* =====================================================================
+   LAZY MODE: STYLES
+   Each style is a recipe. Change the numbers to change how it edits:
+   len    = seconds per cut when not cutting to the beat
+   beats  = beats per cut when cutting to the beat (a list = pick one at random)
+   music / clip = volume of the song / of the clips' own sound (0 to 1)
+   shake  = off | subtle | strong camera shake (a smooth "handheld" wobble)
+   fxl    = off | some | lots: how many cuts get an effect from fx
+   fxAll  = an effect every cut gets (a consistent look)
+   speeds = playback speeds to pick from (0.5 = slow motion)
+   keepAll= use whole videos in order (podcasts, vlogs) instead of highlights; gap = seconds cut out between takes
+   zoomAlt= alternate zoomed-in and wide shots, like a two-camera podcast
+   ===================================================================== */
+const STYLES={
+  hype:{name:'Hype',desc:'Fast cuts on the beat, punchy zooms, loud music',len:1,beats:2,beat:true,music:.9,clip:.15,shake:'subtle',fxl:'lots',fx:['punch','pulse','punch','shake'],trans:['zoom','flash','whip','spin'],filter:'pop',speeds:[1],order:'shuffle',max:30,title:{font:'Anton',size:92,color:'#ffffff',stroke:true,anim:'pop'},upper:true,outro:'PART 2 SOON'},
+  action:{name:'Action',desc:'Strong shaky cam, slow-mo hits and whip pans',len:1.6,beats:[2,2,4],beat:true,music:.8,clip:.5,shake:'strong',fxl:'some',fx:['punch','flicker'],trans:['whip','flash','zoom','whip'],filter:'film',co:1.2,speeds:[1,1,.5,1.5],max:45,title:{font:'Anton',size:80,color:'#ffffff',stroke:true,anim:'slide'},upper:true,outro:'TO BE CONTINUED'},
+  dance:{name:'Dance',desc:'Steady camera, every cut on the beat, song only',len:1,beats:2,beat:true,music:1,clip:0,shake:'off',fxl:'some',fx:['pulse','flicker'],trans:['flash','zoom','none'],filter:'vivid',speeds:[1],order:'shuffle',max:30,title:{font:'Pacifico',size:64,color:'#ff4fd8',glow:true,anim:'bounce'},outro:'run it back'},
+  intrigue:{name:'Intrigue',desc:'Slow and dark, a light handheld drift, typewriter text',len:3.8,beats:8,beat:false,music:.6,clip:.35,shake:'subtle',fxl:'off',fx:[],fxAll:'vignette',trans:['fade','blur'],filter:'noir',speeds:[.85],max:60,title:{font:'Space Mono',size:40,color:'#f5c518',bg:true,anim:'type'},outro:'to be continued…'},
+  podcast:{name:'Podcast',desc:'Whole takes, voices up front, two-camera zoom cuts',len:6,beat:false,music:.08,clip:1,shake:'off',fxl:'off',fx:[],trans:['none'],filter:'none',speeds:[1],keepAll:true,gap:0,zoomAlt:true,max:0,title:{font:'Outfit',size:40,color:'#ffffff',bg:true,anim:'slide'},lower:true,outro:'',captions:true},
+  vlog:{name:'Vlog',desc:'Jump cuts, handheld feel, your voice over soft music',len:2.6,beat:false,music:.25,clip:1,shake:'subtle',fxl:'some',fx:['punch'],trans:['none','none','fade'],filter:'warm',speeds:[1],keepAll:true,gap:.4,max:60,title:{font:'Pacifico',size:60,color:'#ffffff',anim:'fade'},outro:'see you next time'},
+  chill:{name:'Chill',desc:'Gentle fades, warm colour, relaxed pace',len:2.8,beats:8,beat:false,music:.8,clip:.3,shake:'off',fxl:'off',fx:[],trans:['fade','blur'],filter:'warm',speeds:[1],max:60,title:{font:'Pacifico',size:60,color:'#ffffff',anim:'fade'},outro:'that was nice'},
+  cinematic:{name:'Cinematic',desc:'Letterbox bars, film colour, long dissolves',len:3.4,beats:8,beat:false,music:.75,clip:.3,shake:'off',fxl:'off',fx:[],fxAll:'cinema',trans:['fade'],filter:'film',speeds:[1],max:60,title:{font:'Georgia',size:54,color:'#ffffff',anim:'fade'},outro:'fin.'}
+};
+const SHAKE={off:0,subtle:.35,strong:.9},FXP={off:0,some:.4,lots:.85};
+const L={song:'auto',text:true};
+function applyStyle(k){const St=STYLES[k];Object.assign(L,{style:k,pace:1,music:St.music,clip:St.clip,shake:St.shake,fxl:St.fxl,beat:St.beat,order:St.order||'import',max:St.max})}
+applyStyle('hype');
+
+/* ---------- Beat finder ----------
+   1. decode the song and measure loudness every ~12 ms
+   2. keep only the jumps in loudness (drum hits, onsets)
+   3. try every tempo from 70 to 180 BPM and every starting offset, and keep
+      the grid that lands on the most hits. That grid gives the cut points. */
+async function getBeats(m){
+  if(m.beats!==undefined)return m.beats;
+  m.beats=null;
+  if(!m.file)return null;
+  const Ctx=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Ctx)return null;
+  const ab=await new Ctx(1,44100,44100).decodeAudioData(await m.file.arrayBuffer());
+  const sr=ab.sampleRate,c0=ab.getChannelData(0),c1=ab.numberOfChannels>1?ab.getChannelData(1):null;
+  const hop=512,fps=sr/hop,n=Math.floor(Math.min(c0.length,sr*150)/hop);
+  const env=new Float32Array(n);let prev=0,mean=0;
+  for(let i=0;i<n;i++){let e=0;for(let j=i*hop,k=j+hop;j<k;j++){const v=c1?(c0[j]+c1[j])/2:c0[j];e+=v*v}
+    const lg=Math.log1p(Math.sqrt(e/hop)*1000);env[i]=Math.max(0,lg-prev);prev=lg;mean+=env[i]}
+  mean/=n||1;if(!mean)return null;
+  let best=0,bpmB=0,phB=0;
+  for(let bpm=70;bpm<=180;bpm+=.25){
+    const P=fps*60/bpm,prior=Math.exp(-((Math.log2(bpm/120))**2)/(2*.6*.6));
+    for(let ph=0;ph<P;ph++){let s=0,c=0;for(let x=ph;x<n;x+=P){s+=env[Math.round(x)]||0;c++}
+      const sc=(s/c)*prior;if(sc>best){best=sc;bpmB=bpm;phB=ph}}
+  }
+  if(best/mean<1.35)return null; // no clear beat (speech, ambient music)
+  const period=60/bpmB,offset=phB/fps,times=[];
+  for(let t=offset;t<m.dur;t+=period)times.push(t);
+  return m.beats={bpm:bpmB,offset,period,times};
+}
+
+/* ---------- Building the edit ---------- */
+function mkText(spec,extra){return Object.assign({id:uid(),text:'',font:'Outfit',size:48,color:'#ffffff',stroke:false,bg:false,glow:false,anim:'none',x:.5,y:.45,start:0,dur:3,sticker:false},spec,extra)}
+async function autoEdit(remix){
+  let vis=S.media.filter(m=>m.kind!=='audio'&&!m.card);
+  if(vis.some(m=>!m.sample))vis=vis.filter(m=>!m.sample); // once you've imported clips, the samples stay out
+  if(!vis.length)return toast('Import some clips or photos first');
+  const St=STYLES[L.style];
+  const song=L.song==='none'||L.music<=0?null:(mediaById(L.song)||S.media.find(m=>m.kind==='audio'));
+  let beats=null;
+  if(song&&L.beat){
+    $('#lazygo').disabled=true;$('#lstat').textContent='Listening for the beat…';
+    try{beats=await getBeats(song)}catch(e){beats=null}
+    $('#lazygo').disabled=false;
+    if(!beats)toast("Couldn't find a steady beat in that song, so cuts follow the pace instead");
+  }
+  commit();
+  // 1. Where in each video to take shots from
+  const base=St.len/L.pace,pool=[];
+  for(const m of vis){
+    if(m.kind==='image'){pool.push({m,a:0});continue}
+    if(St.keepAll){for(let a=0;a<m.dur-.4;a+=base+St.gap)pool.push({m,a,fixed:true});continue}
+    const n=clamp(Math.floor(m.dur/(base*(beats?1.6:2.2))),1,beats?12:5),jit=remix?(Math.random()-.5)*.5:0;
+    for(let i=0;i<n;i++)pool.push({m,a:clamp(m.dur*(i+.5+jit)/n,0,m.dur)});
+  }
+  if(L.order==='shuffle')for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  // 2. Cut lengths: from the beat grid, or from the pace
+  const limit=Math.min(L.max||Infinity,song&&!St.keepAll?song.dur:Infinity);
+  const clips=[];let t=0;
+  for(let k=0;k<pool.length&&t<limit-.3;k++){
+    const p=pool[k],speed=p.m.kind==='video'?pick(St.speeds):1;
+    let dur;
+    if(beats){
+      const nb=Math.max(1,Math.round((Array.isArray(St.beats)?pick(St.beats):St.beats||2)/L.pace));
+      const target=t+nb*beats.period;
+      const end=beats.times.find(b=>b>=target-beats.period*.3);
+      dur=(end||target)-t;
+    }else dur=St.keepAll?base:base*(.8+Math.random()*.4);
+    dur=Math.min(dur,limit-t);
+    let a=0,src=dur*speed;
+    if(p.m.kind==='video'){
+      if(p.fixed){a=p.a;src=Math.min(src,p.m.dur-a)}
+      else{src=Math.min(src,p.m.dur);a=clamp(p.a-src/2,0,Math.max(0,p.m.dur-src))}
+      if(src<.25)continue;
+      dur=src/speed;
+    }
+    const prob=FXP[L.fxl],fx=St.fxAll||(St.fx.length&&Math.random()<prob?pick(St.fx):'none');
+    clips.push(newClip(p.m,a,a+src,{speed,filter:St.filter,fx,shake:SHAKE[L.shake],vol:L.clip,co:St.co||1,
+      zoom:St.zoomAlt&&clips.length%2?1.3:1,trans:clips.length?pick(St.trans):(St.trans.includes('fade')?'fade':'none')}));
+    t+=dur;
+  }
+  if(!clips.length)return toast('Those clips are too short for this style');
+  S.clips=clips;const end=layout();
+  // 3. Text
+  const texts=[];
+  if(L.text){
+    const title=$('#ltitle').value.trim()||'my lazy day',T=St.title;
+    if(St.lower)texts.push(mkText(T,{text:title,y:.8,start:.3,dur:Math.min(4,end)}));
+    else texts.push(mkText(T,{text:St.upper?title.toUpperCase():title,start:0,dur:Math.min(beats?beats.period*4:2.6,end)}));
+    if(St.outro&&end>4)texts.push(mkText(T,{text:St.outro,start:end-1.8,dur:1.8,y:.5}));
+    if(St.captions&&end>8)texts.push(mkText({font:'Outfit',size:34,bg:true,anim:'fade'},{text:'type captions here',y:.88,start:4.5,dur:Math.min(4,end-4.5)}));
+  }
+  S.texts=texts;
+  // 4. Music, with the beat grid saved so pulse and flicker hit on the beat
+  S.music=song?[{id:uid(),mid:song.id,start:0,in:0,dur:Math.min(song.dur,end),vol:L.music,fade:true}]:[];
+  S.beat=beats?{bpm:beats.bpm,off:beats.offset}:null;
+  S.sel=null;S.t=0;refresh();
+  $('#remix').hidden=false;
+  $('#lstat').textContent=`${St.name}: ${clips.length} cuts, ${fmt(end)} long`+(beats?`, cut to ${Math.round(beats.bpm)} BPM.`:'.')+(song?'':' Import a song to add music.');
+  toast(`${St.name} edit ready. Press play.`);
+}
+
+/* ---------- Lazy mode panel ---------- */
+const lchips=(key,list,label)=>`<div class="chips">${list.map(v=>`<button data-lc="${key}" data-v="${v}" class="${L[key]===v?'on':''}">${label?label(v):v}</button>`).join('')}</div>`;
+function renderStyles(){
+  $('#styles').innerHTML=Object.entries(STYLES).map(([k,St])=>{
+    const n=clamp(Math.round(12/St.len),2,12);
+    return `<button data-style="${k}" class="${L.style===k?'on':''}"><b>${St.name}</b><small>${St.desc}</small><i class="rh" aria-hidden="true">${'<span></span>'.repeat(n)}</i></button>`;
+  }).join('');
+}
+function renderTune(){
+  const au=S.media.filter(m=>m.kind==='audio'),pc=v=>Math.round(v*100)+'%';
+  $('#ltbody').innerHTML=`
+    <label class="sl"><span>Pace</span><input type="range" data-l="pace" min=".5" max="2" step=".1" value="${L.pace}"><output>${L.pace.toFixed(1)}x</output></label>
+    <h4>Sound</h4>
+    <label class="sl"><span>Song</span><select data-l="song"><option value="auto">First song</option>${au.map(m=>`<option value="${m.id}"${L.song===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}<option value="none"${L.song==='none'?' selected':''}>No music</option></select><output></output></label>
+    <label class="sl"><span>Music</span><input type="range" data-l="music" min="0" max="1" step=".05" value="${L.music}"><output>${pc(L.music)}</output></label>
+    <label class="sl"><span>Clip sound</span><input type="range" data-l="clip" min="0" max="1" step=".05" value="${L.clip}"><output>${pc(L.clip)}</output></label>
+    <label class="ck"><input type="checkbox" data-l="beat"${L.beat?' checked':''}>Cut on the beat of the song</label>
+    <h4>Camera shake</h4>${lchips('shake',['off','subtle','strong'])}
+    <h4>Effects</h4>${lchips('fxl',['off','some','lots'])}
+    <h4>Length</h4>${lchips('max',[15,30,60,0],v=>+v?v+'s':'Any')}
+    <h4>Order</h4>${lchips('order',['import','shuffle'],v=>v==='import'?'As imported':'Shuffle')}
+    <label class="ck"><input type="checkbox" data-l="text"${L.text?' checked':''}>Title and ending text</label>`;
+  const St=STYLES[L.style];
+  $('#lsum').textContent=`${L.beat?'on the beat':L.pace.toFixed(1)+'x pace'} · shake ${L.shake} · music ${pc(L.music)}`;
+  $('#lazygo').textContent='Make the '+St.name.toLowerCase()+' edit';
+}
+$('[data-pane="lazy"]').addEventListener('click',e=>{
+  const s=e.target.closest('[data-style]'),c=e.target.closest('[data-lc]');
+  if(s){applyStyle(s.dataset.style);renderStyles();renderTune()}
+  else if(c){const k=c.dataset.lc;L[k]=k==='max'?+c.dataset.v:c.dataset.v;renderTune()}
+});
+$('[data-pane="lazy"]').addEventListener('input',e=>{
+  const el=e.target.closest('[data-l]');if(!el)return;const k=el.dataset.l;
+  L[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
+  const out=el.type==='range'&&el.parentElement.querySelector('output');
+  if(out)out.textContent=k==='pace'?L.pace.toFixed(1)+'x':Math.round(L[k]*100)+'%';
+  const St=STYLES[L.style];$('#lsum').textContent=`${L.beat?'on the beat':L.pace.toFixed(1)+'x pace'} · shake ${L.shake} · music ${Math.round(L.music*100)}%`;
+});
+$('#lazygo').addEventListener('click',()=>autoEdit(false));
+$('#remix').addEventListener('click',()=>autoEdit(true));
+renderStyles();renderTune();
 $('#lazyTop').addEventListener('click',()=>{tab('lazy');$('#left').scrollIntoView({block:'nearest'})});
 $('#file').addEventListener('change',e=>{importFiles([...e.target.files]);e.target.value=''});
 $('#fileV').addEventListener('change',e=>{importFiles([...e.target.files],'clip');e.target.value=''});
@@ -911,7 +1073,7 @@ $('#dshow').addEventListener('click',()=>{if(lastOut)DESK.reveal(lastOut)});
    ===================================================================== */
 
 // Every clip is made here, so new settings only need a default in one place.
-function newClip(m,a,b,o){return Object.assign({id:uid(),mid:m.id,in:a,out:b,speed:1,filter:'none',fx:'none',trans:'none',vol:1,fit:'fill',br:1,co:1,sa:1,zoom:1,rot:0,flip:false},o)}
+function newClip(m,a,b,o){return Object.assign({id:uid(),mid:m.id,in:a,out:b,speed:1,filter:'none',fx:'none',trans:'none',vol:1,fit:'fill',br:1,co:1,sa:1,zoom:1,rot:0,flip:false,shake:0},o)}
 
 /* ---------- Ideas engine: simple rules that look at one clip and suggest a fix.
    Each idea = {k: key, t: why, b: button label, f: what it does}.
@@ -1067,7 +1229,7 @@ function saveSoon(){
   if(!db||!ready)return;
   clearTimeout(stT);
   stT=setTimeout(()=>{
-    const p={v:1,nid,aspect:$('#aspect').value,muteV:!!S.muteV,muteM:!!S.muteM,media:S.media.map(m=>m.id),samples:S.media.filter(m=>m.sample).map(m=>[m.id,m.sidx]),clips:S.clips,texts:S.texts,music:S.music};
+    const p={v:1,nid,aspect:$('#aspect').value,muteV:!!S.muteV,muteM:!!S.muteM,media:S.media.map(m=>m.id),samples:S.media.filter(m=>m.sample).map(m=>[m.id,m.sidx]),clips:S.clips,texts:S.texts,music:S.music,beat:S.beat||null};
     kv('readwrite',st=>st.put(JSON.parse(JSON.stringify(p)),'proj')).then(()=>{$('#saved').textContent=DESK?'Autosaved':'Saved in this browser'}).catch(()=>{$('#saved').textContent="Couldn't save"});
   },700);
 }
@@ -1086,7 +1248,7 @@ async function restoreProj(p){
   for(const m of S.media)if(m.el&&m.el.pause)m.el.pause();
   const ids=new Set(media.map(m=>m.id));
   S.media=media;S.clips=(p.clips||[]).filter(c=>ids.has(c.mid));S.texts=p.texts||[];S.music=(p.music||[]).filter(a=>ids.has(a.mid));
-  S.muteV=!!p.muteV;S.muteM=!!p.muteM;nid=Math.max(nid,p.nid||0);S.sel=null;S.t=0;H.u=[];H.r=[];
+  S.muteV=!!p.muteV;S.muteM=!!p.muteM;S.beat=p.beat||null;nid=Math.max(nid,p.nid||0);S.sel=null;S.t=0;H.u=[];H.r=[];
   updMute();renderMedia();refresh();toast('Welcome back. Project restored.');
 }
 async function initStore(){

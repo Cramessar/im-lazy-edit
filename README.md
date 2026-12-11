@@ -2,6 +2,8 @@
 
 A short-video editor for your desktop. Cut, trim and split clips on a timeline, then add filters, effects, transitions, animated text, stickers and music. Lazy mode builds a whole edit for you.
 
+**Lazy mode styles:** Hype, Action, Dance, Intrigue, Podcast, Vlog, Chill, Cinematic. Each one sets the pace, camera shake, effects, transitions, colour and the music/voice balance. The fast styles find your song's tempo and cut on the beat. To change a style, edit its numbers in the `STYLES` list in `app/index.html`.
+
 The desktop app exports with **ffmpeg** on your **graphics card** (NVIDIA, AMD or Intel) when it can, and on your **CPU** when it can't.
 
 ## Run it on your PC
