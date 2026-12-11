@@ -64,6 +64,11 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
 #next .x{background:none;border:0;color:var(--mu);padding:4px 8px}
 #empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(80%,320px);text-align:center;border:2px dashed rgb(255 255 255/.55);border-radius:16px;padding:28px 16px;color:#fff;background:rgb(0 0 0/.4);cursor:pointer;font-size:15px;z-index:2}
 #empty[hidden]{display:none}
+#aibusy{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;background:rgb(20 18 24/.88);color:#fff;border-radius:22px;padding:5px 5px 5px 14px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.35);white-space:nowrap;max-width:calc(100% - 20px)}
+#aibusy span:not(.spin){overflow:hidden;text-overflow:ellipsis}
+#aibusy button{min-height:32px;padding:2px 12px;background:#fff;color:#1c1a1f;border:0;border-radius:16px;flex:none}
+.spin{width:16px;height:16px;flex:none;border:2.5px solid rgb(255 255 255/.3);border-top-color:#ff5c39;border-radius:50%;animation:aispin .8s linear infinite}
+@keyframes aispin{to{transform:rotate(360deg)}}
 #empty b{display:block;font-size:20px;margin-bottom:4px}
 @media(max-width:960px){
   body{height:auto;overflow:auto}
@@ -103,6 +108,13 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
   .aic p{margin:0 0 6px}
   .aic ul{margin:0 0 8px;padding-left:18px;font-size:13px;color:var(--mu)}
   .aic.err{background:light-dark(#ffe9e4,#3a1d17)}
+  .aiw{margin-top:12px;border:1.5px solid var(--ac);border-radius:12px;padding:12px;background:light-dark(#fff0eb,#2e1e1a)}
+  .aiw b{display:block;font-size:15px}
+  .aiw p{margin:2px 0 10px;font-size:13px;color:var(--mu)}
+  .aiw button{width:100%;margin-top:10px}
+  .aibar{height:8px;border-radius:4px;background:light-dark(#f3d3c8,#4a2c24);overflow:hidden;position:relative}
+  .aibar i{position:absolute;top:0;bottom:0;width:40%;border-radius:4px;background:linear-gradient(90deg,var(--ac),#ffb347);animation:aislide 1.3s ease-in-out infinite}
+  @keyframes aislide{0%{left:-40%}100%{left:100%}}
   .styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .styles button{flex-direction:column;align-items:stretch;text-align:left;gap:2px;padding:8px 10px;min-height:70px;justify-content:flex-start}
   .styles b{font-size:15px}
@@ -152,15 +164,15 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
     <div class="aist" id="aistat"></div>
     <p class="mu" style="margin:0">Say what you want. The AI picks one of the Lazy mode styles, tunes it, and changes clips, text and music for you. Undo reverts it.</p>
     <textarea id="aiin" rows="3" placeholder="e.g. hype edit of my gym clips, 20 seconds, title LEG DAY"></textarea>
-    <div class="row" style="margin-top:8px"><button class="pri" id="aigo">Ask AI</button><button id="aistop" hidden>Stop</button></div>
+    <button class="pri" id="aigo" style="width:100%;margin-top:8px;min-height:46px">Ask AI</button>
+    <div id="aiout" aria-live="polite"></div>
     <h4>Try</h4>
     <div class="chips" id="aiq"></div>
-    <div id="aiout" aria-live="polite"></div>
   </section>
 </aside>
 
 <section id="stage">
-  <div id="cvw"><canvas id="cv" width="720" height="1280" aria-label="Video preview"></canvas><label id="empty" for="fileV" hidden><b>Add your first clips</b>Tap here, or drop videos and photos anywhere</label></div>
+  <div id="cvw"><canvas id="cv" width="720" height="1280" aria-label="Video preview"></canvas><div id="aibusy" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="aibt">AI is working…</span><button id="aistop2">Stop</button></div><label id="empty" for="fileV" hidden><b>Add your first clips</b>Tap here, or drop videos and photos anywhere</label></div>
   <div class="ctl">
     <button id="back" title="Back to start" aria-label="Back to start">⏮</button>
     <button id="fb" title="Back one frame" aria-label="Back one frame">‹</button>
@@ -296,6 +308,7 @@ main{display:grid;grid-template:"l s r" minmax(0,1fr) "t t t" 290px / 290px minm
 .provs button.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
 #aibox input{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px;width:100%}
 .mrow{display:flex;gap:6px}.mrow button{flex:none}
+#aimsel{flex:1;min-width:0;background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:16px}
 .okmsg{color:light-dark(#127a42,#4fd68a);font-size:13px}.errmsg{color:light-dark(#c2361a,#ff8a6e);font-size:13px}
 #aibox code{font:13px "Space Mono",monospace;background:var(--pn2);padding:1px 4px;border-radius:4px}
 #aibox a{color:var(--ac)}
@@ -1445,15 +1458,35 @@ async function aiAsk(system,user){
   throw new Error('AI is not available here.');
 }
 const SAMPLE_ERR={not_granted:'You chose not to let this page use Claude. Reload the page to be asked again.',rate_limited:"You've hit a usage limit. Try again in a bit.",session_expired:'Sign in to Claude again, then retry.',sampling_disabled:"Claude isn't available for this account.",refused:"Claude declined that request. Try rewording it."};
+let aiTick=0;
+function aiWorking(on){
+  clearInterval(aiTick);
+  $('#aibusy').hidden=!on;$('#aigo').disabled=on;$('#aigo').textContent=on?'Working…':'Ask AI';
+  if(!on)return;
+  const t0=Date.now(),who=aiLabel(),local=DESK&&AIC&&(AIC.provider==='ollama'||AIC.provider==='compat');
+  $('#aiout').innerHTML='<div class="aiw"><b>AI is working on your edit</b><p id="aiws"></p><div class="aibar"><i></i></div><button id="aistop">Stop</button></div>';
+  const upd=()=>{
+    const s=Math.floor((Date.now()-t0)/1000),phase=aiPhase||('Waiting for '+who);
+    const tip=s>=15&&!aiPhase?(local?' · local models can take a minute or two':' · bigger requests take longer'):'';
+    $('#aiws').textContent=`${phase} · ${s}s${tip}`;$('#aibt').textContent=`${aiPhase||'AI is working'}… ${s}s`;
+  };
+  upd();aiTick=setInterval(upd,500);
+  // bring the card into view by scrolling only the side panel (scrolling the page would shift the editor)
+  const side=$('#left'),o=$('#aiout');
+  if(matchMedia('(max-width:960px)').matches)o.scrollIntoView({block:'nearest'});
+  else{const r=o.getBoundingClientRect(),sr=side.getBoundingClientRect();if(r.bottom>sr.bottom)side.scrollTop+=r.bottom-sr.bottom+12}
+}
+let aiPhase='';
+function stopAI(){aiRun++;if(aiCtl)aiCtl.abort();aiPhase='';aiWorking(false);const c=document.createElement('div');c.className='aic';c.textContent='Stopped. Nothing was changed.';$('#aiout').replaceChildren(c)}
 async function aiSend(text){
   text=String(text||'').trim();if(!text)return;
   if(!aiReady()){openAISetup();return toast('Set up an AI provider first')}
   const my=++aiRun,out=$('#aiout');
-  $('#aigo').disabled=true;$('#aistop').hidden=false;
-  out.innerHTML='<div class="aic"><p class="mu" style="margin:0">Thinking…</p></div>';
+  aiPhase='';aiWorking(true);
   try{
     const raw=await aiAsk(aiSystem(),'PROJECT SUMMARY:\n'+JSON.stringify(projectSummary())+'\n\nUSER REQUEST:\n'+text);
     if(my!==aiRun)return;
+    aiPhase='Applying the changes';
     const plan=parsePlan(raw),log=await applyPlan(plan);
     if(my!==aiRun)return;
     const card=document.createElement('div');card.className='aic';
@@ -1461,19 +1494,20 @@ async function aiSend(text){
     if(log.length){const ul=document.createElement('ul');log.forEach(l=>{const li=document.createElement('li');li.textContent=l;ul.append(li)});card.append(ul);
       const u=document.createElement('button');u.textContent='Undo these changes';u.onclick=()=>{undo();u.disabled=true;u.textContent='Undone'};card.append(u)}
     else{const n=document.createElement('p');n.className='mu';n.textContent='No changes were made.';card.append(n)}
-    out.replaceChildren(card);
+    aiWorking(false);out.replaceChildren(card);toast('AI edit done');
   }catch(e){
     if(my!==aiRun)return;
     const msg=(e&&e.code&&SAMPLE_ERR[e.code])||String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,'');
-    const card=document.createElement('div');card.className='aic err';card.textContent=msg;out.replaceChildren(card);
-  }finally{if(my===aiRun){$('#aigo').disabled=false;$('#aistop').hidden=true}}
+    aiWorking(false);const card=document.createElement('div');card.className='aic err';card.textContent=msg;out.replaceChildren(card);
+  }finally{if(my===aiRun){aiPhase='';clearInterval(aiTick);$('#aibusy').hidden=true;$('#aigo').disabled=false;$('#aigo').textContent='Ask AI'}}
 }
 const QUICK=['Plan an edit for my clips','Pick the best style for my footage','Make it more dramatic','Shorter and punchier','Calmer, less shake','Add a title and an ending'];
 $('#aiq').innerHTML=QUICK.map(q=>`<button data-q="${esc(q)}">${esc(q)}</button>`).join('');
 $('#aiq').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){$('#aiin').value=b.dataset.q;aiSend(b.dataset.q)}});
 $('#aigo').addEventListener('click',()=>aiSend($('#aiin').value));
 $('#aiin').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend($('#aiin').value)}});
-$('#aistop').addEventListener('click',()=>{aiRun++;if(aiCtl)aiCtl.abort();$('#aigo').disabled=false;$('#aistop').hidden=true;$('#aiout').replaceChildren()});
+$('#aiout').addEventListener('click',e=>{if(e.target.closest('#aistop'))stopAI()});
+$('#aistop2').addEventListener('click',stopAI);
 $('#aistat').addEventListener('click',e=>{if(e.target.closest('#aichg'))openAISetup()});
 $('#aiset').addEventListener('click',openAISetup);
 
@@ -1497,16 +1531,43 @@ function renderSetup(msg,ok){
     <div class="provs">${Object.entries(P).map(([id,x])=>`<button data-prov="${id}" class="${id===setP?'on':''}"><b>${esc(x.label)}</b><small>${x.needsKey?(x.hasKey?'key saved ••••'+esc(x.keyHint):'needs an API key'):(id==='ollama'?'runs on your PC':'LM Studio, OpenRouter, vLLM…')}</small></button>`).join('')}</div>
     ${p.needsKey||setP==='compat'?`<label class="fld">API key <input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="${p.hasKey?'Saved ••••'+esc(p.keyHint)+' (type to replace)':(setP==='compat'?'Optional':'Paste your key')}"></label>`:''}
     ${p.base!=null?`<label class="fld">Server <input id="aibase" value="${esc(p.base)}" spellcheck="false"></label>`:''}
-    <label class="fld">Model <span class="mrow"><input id="aimodel" list="ailist" value="${esc(p.model)}" spellcheck="false"><button data-ai="models">Load list</button></span></label>
-    <datalist id="ailist"></datalist>
+    <label class="fld">Model <span class="mrow"><select id="aimsel" aria-label="Model"></select><button data-ai="models" title="Look for models again">Refresh</button></span></label>
+    <label class="fld" id="aiother" hidden>Model name <input id="aimodel" spellcheck="false" placeholder="type the exact model name"></label>
     <p class="mu" id="aimsg"></p>
     ${p.keyUrl?`<p class="mu">Get a key: <a href="${p.keyUrl}" target="_blank" rel="noopener">${p.keyUrl.replace('https://','')}</a>. Usage is billed by the provider.</p>`:''}
     ${setP==='ollama'?'<p class="mu">Install Ollama from <a href="https://ollama.com" target="_blank" rel="noopener">ollama.com</a>, then run <code>ollama pull llama3.1</code> (or another model). Models that are good at JSON, like Llama 3.1 or Qwen, work best. Everything stays on your PC.</p>':''}
     <p class="mu">${AIC.encrypted?'Keys are encrypted with your system keychain and only sent to the provider you pick.':"This system can't encrypt keys, so a key you enter is kept only until the app closes."}</p>
     <div class="row">${p.hasKey?'<button data-ai="forget">Remove key</button>':''}<button data-ai="test">Test</button><button class="pri" data-ai="save">Save and use</button><button data-ai="close">Close</button></div>`;
   if(msg){const m=$('#aimsg');m.textContent=msg;m.className=ok?'okmsg':'errmsg'}
+  fillModels(modelCache[setP]||[],p.model);
+  // Look up the installed / available models straight away when we can
+  if(!modelCache[setP]&&(setP==='ollama'||setP==='compat'||p.hasKey))loadModels(true);
 }
-const formVals=()=>({provider:setP,key:$('#aikey')?$('#aikey').value.trim():'',model:$('#aimodel').value.trim(),base:$('#aibase')?$('#aibase').value.trim():undefined});
+const modelCache={};
+function fillModels(list,want){
+  const sel=$('#aimsel');if(!sel)return;
+  const cur=want!==undefined?want:(sel.value==='__other'?$('#aimodel').value.trim():sel.value);
+  const all=[...new Set([...(cur?[cur]:[]),...list])];
+  sel.innerHTML=all.map(m=>`<option value="${esc(m)}">${esc(m)}${list.length&&!list.includes(m)?' (not found)':''}</option>`).join('')+'<option value="__other">Other: type a name…</option>';
+  sel.value=all.length?cur||all[0]:'__other';
+  $('#aiother').hidden=sel.value!=='__other';
+}
+async function loadModels(auto){
+  const prov=setP,msg=$('#aimsg');
+  msg.className='mu';msg.textContent=prov==='ollama'?'Looking for models installed in Ollama…':'Looking for models…';
+  try{
+    const list=await DESK.ai.models(formVals());if(prov!==setP)return;
+    modelCache[prov]=list;fillModels(list);
+    // If the saved model isn't installed or offered, switch to the first one that is
+    const sel=$('#aimsel'),was=sel.value,swap=list.length&&was!=='__other'&&!list.includes(was);
+    if(swap){sel.value=list[0];$('#aiother').hidden=true}
+    msg.className=list.length?'okmsg':'errmsg';
+    msg.textContent=swap?`${was} isn't available here, so ${list[0]} is selected. ${list.length} model${list.length>1?'s':''} found.`:list.length?`Found ${list.length} model${list.length>1?'s':''}. Pick one from the list.`:(prov==='ollama'?'Ollama has no models yet. Run ollama pull llama3.1 in a terminal, then Refresh.':'No models found.');
+  }catch(err){if(prov!==setP)return;msg.className='errmsg';msg.textContent=String(err&&err.message||err).replace(/^Error invoking remote method '[^']+': (Error: )?/,'')}
+}
+const formVals=()=>{const sel=$('#aimsel');return {provider:setP,key:$('#aikey')?$('#aikey').value.trim():'',model:(!sel||sel.value==='__other'?$('#aimodel').value:sel.value).trim(),base:$('#aibase')?$('#aibase').value.trim():undefined}};
+$('#aibox').addEventListener('change',e=>{if(e.target.id==='aibase'||e.target.id==='aikey'){modelCache[setP]=null;loadModels(true);return}
+  if(e.target.id==='aimsel'){$('#aiother').hidden=e.target.value!=='__other';if(e.target.value==='__other')$('#aimodel').focus()}});
 $('#aibox').addEventListener('click',async e=>{
   const pv=e.target.closest('[data-prov]'),b=e.target.closest('[data-ai]');
   if(pv){setP=pv.dataset.prov;renderSetup();return}
@@ -1515,8 +1576,7 @@ $('#aibox').addEventListener('click',async e=>{
   if(!DESK)return;
   const v=formVals(),msg=$('#aimsg');
   try{
-    if(a==='models'){msg.className='mu';msg.textContent='Loading models…';const list=await DESK.ai.models(v);
-      $('#ailist').innerHTML=list.map(m=>`<option value="${esc(m)}">`).join('');msg.className='okmsg';msg.textContent=list.length?`${list.length} models found. Click the Model box to pick one.`:'No models found.'}
+    if(a==='models'){modelCache[setP]=null;await loadModels(false)}
     else if(a==='test'){msg.className='mu';msg.textContent='Testing…';const r=await DESK.ai.test(v);msg.className='okmsg';msg.textContent=`It works. The model answered in ${(r.ms/1000).toFixed(1)}s.`}
     else if(a==='save'){AIC=await DESK.ai.setConfig({provider:v.provider,model:v.model,base:v.base,key:v.key||undefined});renderAIStatus();$('#aimodal').hidden=true;toast('AI set up: '+aiLabel())}
     else if(a==='forget'){AIC=await DESK.ai.setConfig({provider:setP,clearKey:true});renderAIStatus();renderSetup('Key removed.',true)}
